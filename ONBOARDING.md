@@ -220,6 +220,7 @@ Per-app type-check: `pnpm --filter <app> typecheck`.
 
 ## 11. Where to look next
 
+- **Taking the backend to production (real integrations):** [BACKEND_HANDOVER.md](BACKEND_HANDOVER.md)
 - Backend modules & API surface: `apps/api/src/`
 - DB schema & seed: `apps/api/prisma/`
 - Web BFF & admin: `apps/web/src/app/api/`, `apps/web/src/app/admin/`
