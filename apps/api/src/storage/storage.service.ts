@@ -1,5 +1,11 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import {
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import { IntegrationsConfigService } from '../config/integrations-config.service';
 
@@ -30,8 +36,33 @@ const READ_URL_TTL_SEC = 300;
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
+  /** Cached S3 client + the config signature it was built from (so key rotation rebuilds it). */
+  private cached?: { sig: string; client: S3Client; bucket: string };
 
   constructor(private readonly integrations: IntegrationsConfigService) {}
+
+  /**
+   * Resolve an S3-compatible client from current (DB-first, env-fallback) config.
+   * Works with Cloudflare R2 / Backblaze B2 / MinIO / AWS — only the endpoint differs.
+   * Returns null when unconfigured (callers fall back to mock).
+   */
+  private async client(): Promise<{ client: S3Client; bucket: string } | null> {
+    const { values } = await this.integrations.getConfig('s3');
+    const { accessKeyId, secret, bucket, endpoint, region } = values;
+    if (!accessKeyId || !secret || !bucket) return null;
+
+    const sig = `${endpoint ?? ''}|${region ?? ''}|${accessKeyId}|${bucket}`;
+    if (this.cached?.sig === sig) {
+      return { client: this.cached.client, bucket: this.cached.bucket };
+    }
+    const client = new S3Client({
+      region: region || 'auto',
+      ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
+      credentials: { accessKeyId, secretAccessKey: secret },
+    });
+    this.cached = { sig, client, bucket };
+    return { client, bucket };
+  }
 
   async createUploadUrl(
     prefix: string,
@@ -50,9 +81,9 @@ export class StorageService {
 
     const ext = extFor(contentType);
     const key = `${normalizePrefix(prefix)}/${randomUUID()}${ext}`;
-    const { values } = await this.integrations.getConfig('s3');
+    const s3 = await this.client();
 
-    if (!values.accessKeyId || !values.bucket) {
+    if (!s3) {
       this.logger.warn('S3 not configured — returning mock upload URL');
       return {
         key,
@@ -61,9 +92,14 @@ export class StorageService {
         mock: true,
       };
     }
-    // Real presigned PUT (with content-type + content-length-range conditions)
-    // is generated here via the AWS SDK; the object is created private.
-    const uploadUrl = `https://${values.bucket}.s3.ap-south-1.amazonaws.com/${key}`;
+    // Real presigned PUT to a PRIVATE object. Size is enforced server-side above
+    // before issuing the URL (a content-length-range condition needs presigned
+    // POST; documented as a later refinement).
+    const uploadUrl = await getSignedUrl(
+      s3.client,
+      new PutObjectCommand({ Bucket: s3.bucket, Key: key, ContentType: contentType }),
+      { expiresIn: READ_URL_TTL_SEC },
+    );
     return { key, uploadUrl, expiresIn: READ_URL_TTL_SEC, mock: false };
   }
 
@@ -77,12 +113,15 @@ export class StorageService {
 
   /** Short-lived signed GET URL for a private object (§A5). */
   async signedReadUrl(key: string): Promise<string> {
-    const { values } = await this.integrations.getConfig('s3');
-    if (!values.bucket) {
+    const s3 = await this.client();
+    if (!s3) {
       return `https://mock-s3.local/${key}?sig=mock&expires=${READ_URL_TTL_SEC}`;
     }
-    // Real signed GET URL generated via the AWS SDK presigner.
-    return `https://${values.bucket}.s3.ap-south-1.amazonaws.com/${key}?signed=1`;
+    return getSignedUrl(
+      s3.client,
+      new GetObjectCommand({ Bucket: s3.bucket, Key: key }),
+      { expiresIn: READ_URL_TTL_SEC },
+    );
   }
 }
 

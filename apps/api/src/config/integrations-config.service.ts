@@ -40,6 +40,8 @@ export const ENV_FALLBACK: Record<IntegrationProviderKey, Record<string, keyof E
     accessKeyId: 'AWS_ACCESS_KEY_ID',
     secret: 'AWS_SECRET',
     bucket: 'S3_BUCKET',
+    endpoint: 'S3_ENDPOINT', // S3-compatible: R2 -> https://<accountid>.r2.cloudflarestorage.com
+    region: 'S3_REGION', // R2 -> 'auto'
   },
   email: { sesRegion: 'SES_REGION', sendgridApiKey: 'SENDGRID_API_KEY' },
   sentry: { dsn: 'SENTRY_DSN' },
