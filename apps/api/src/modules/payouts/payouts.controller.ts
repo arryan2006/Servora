@@ -1,9 +1,10 @@
-import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { MarkPayoutPaidDto } from './dto/mark-payout-paid.dto';
 import { PayoutsService } from './payouts.service';
 
 @ApiTags('payouts')
@@ -33,5 +34,17 @@ export class PayoutsController {
   @ApiOperation({ summary: 'Re-queue a failed payout' })
   retry(@CurrentUser('userId') adminId: string, @Param('id') id: string) {
     return this.payouts.retry(adminId, id);
+  }
+
+  @Post(':id/mark-paid')
+  @Roles(Role.super_admin)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Manually mark a payout paid (records a UTR/reference)' })
+  markPaid(
+    @CurrentUser('userId') adminId: string,
+    @Param('id') id: string,
+    @Body() dto: MarkPayoutPaidDto,
+  ) {
+    return this.payouts.markPaid(adminId, id, dto.reference);
   }
 }

@@ -535,6 +535,10 @@ model Payout {
   razorpayXPayoutId String?
   status           PayoutStatus @default(pending)
   processedAt      DateTime?
+  // Manual payout mode (no RazorpayX): admin transfers money and marks paid.
+  paidAt           DateTime?
+  payoutReference  String? // UTR / bank reference entered by the admin
+  settledById      String? // admin user who marked it paid
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 

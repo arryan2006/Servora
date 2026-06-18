@@ -43,6 +43,9 @@ export const envSchema = z.object({
   SUREPASS_BASE_URL: z.string().url().optional(),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
+  // Engineer payouts: 'manual' (default — admin marks paid with a UTR) or
+  // 'razorpayx' (requires a registered business + the keys below).
+  PAYOUT_PROVIDER: z.enum(['manual', 'razorpayx']).default('manual'),
   RAZORPAYX_KEY: z.string().optional(),
   RAZORPAYX_SECRET: z.string().optional(),
   GOOGLE_MAPS_API_KEY: z.string().optional(),

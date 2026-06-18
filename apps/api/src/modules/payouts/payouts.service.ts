@@ -1,15 +1,18 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import {
+  ConflictException,
   Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PaymentStatus, PayoutStatus, type EngineerTier } from '@prisma/client';
 import { Queue } from 'bullmq';
 
 import { NotificationChannel } from '@prisma/client';
 
+import type { Env } from '../../config/env.schema';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -24,9 +27,15 @@ export class PayoutsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService<Env, true>,
     @InjectQueue(PAYOUTS_QUEUE) private readonly queue: Queue,
     @Inject(RAZORPAYX_CLIENT) private readonly razorpayx: RazorpayXClient,
   ) {}
+
+  /** 'manual' (admin marks paid) by default; 'razorpayx' needs a registered business. */
+  private payoutProvider(): 'manual' | 'razorpayx' {
+    return this.config.get('PAYOUT_PROVIDER', { infer: true });
+  }
 
   /** Tier-based commission rate (§6); DB-defined, with a safe fallback. */
   async commissionRate(tier: EngineerTier): Promise<number> {
@@ -56,6 +65,8 @@ export class PayoutsService {
     const commissionAmount = round2(gross * rate);
     const netAmount = round2(gross - commissionAmount);
 
+    const manual = this.payoutProvider() === 'manual';
+
     const payout = await this.prisma.payout.create({
       data: {
         bookingId,
@@ -64,29 +75,77 @@ export class PayoutsService {
         commissionRate: rate,
         commissionAmount,
         netAmount,
-        status: PayoutStatus.queued,
+        // Manual mode: leave PENDING (awaiting an admin to transfer + mark paid).
+        // Never auto-enqueue/auto-pay — no money has actually moved.
+        status: manual ? PayoutStatus.pending : PayoutStatus.queued,
       },
     });
 
-    try {
-      await this.queue.add(
-        'release',
-        { payoutId: payout.id },
-        { jobId: `payout_${payout.id}`, removeOnComplete: true, attempts: 3 },
-      );
-    } catch (err) {
-      this.logger.warn(`Could not enqueue payout (Redis?): ${(err as Error).message}`);
+    if (!manual) {
+      try {
+        await this.queue.add(
+          'release',
+          { payoutId: payout.id },
+          { jobId: `payout_${payout.id}`, removeOnComplete: true, attempts: 3 },
+        );
+      } catch (err) {
+        this.logger.warn(`Could not enqueue payout (Redis?): ${(err as Error).message}`);
+      }
     }
     await this.audit.record({
-      action: 'payout.queued',
+      action: manual ? 'payout.pending_manual' : 'payout.queued',
       entityType: 'payout',
       entityId: payout.id,
       metadata: { engineerId: booking.engineer.id, gross, rate, netAmount },
     });
     this.logger.log(
-      `Queued payout ${payout.id}: gross ₹${gross}, commission ${(rate * 100).toFixed(0)}% → net ₹${netAmount}`,
+      `${manual ? 'Pending (manual)' : 'Queued'} payout ${payout.id}: gross ₹${gross}, commission ${(rate * 100).toFixed(0)}% → net ₹${netAmount}`,
     );
     return payout;
+  }
+
+  /**
+   * Manually mark a payout paid (no payout API). The admin has transferred the
+   * money themselves (UPI/IMPS) and records the bank reference here. Super-admin
+   * only; audit-logged; notifies the engineer.
+   */
+  async markPaid(adminUserId: string, payoutId: string, reference?: string) {
+    const payout = await this.prisma.payout.findUnique({ where: { id: payoutId } });
+    if (!payout) throw new NotFoundException('Payout not found');
+    if (payout.status === PayoutStatus.paid) {
+      throw new ConflictException('Payout already paid');
+    }
+    const updated = await this.prisma.payout.update({
+      where: { id: payoutId },
+      data: {
+        status: PayoutStatus.paid,
+        paidAt: new Date(),
+        payoutReference: reference ?? null,
+        settledById: adminUserId,
+        processedAt: new Date(),
+      },
+    });
+    await this.audit.record({
+      actorId: adminUserId,
+      action: 'payout.marked_paid',
+      entityType: 'payout',
+      entityId: payoutId,
+      metadata: { net: Number(payout.netAmount), reference: reference ?? null },
+    });
+    const engineer = await this.prisma.engineerProfile.findUnique({
+      where: { id: payout.engineerId },
+      select: { userId: true },
+    });
+    if (engineer) {
+      await this.notifications.notify(
+        engineer.userId,
+        'payout_released',
+        { payoutId, amount: Number(payout.netAmount), reference: reference ?? null },
+        [NotificationChannel.push, NotificationChannel.sms],
+      );
+    }
+    this.logger.log(`Payout ${payoutId} marked PAID manually by ${adminUserId}`);
+    return updated;
   }
 
   /** Worker entrypoint: send the payout to RazorpayX. */

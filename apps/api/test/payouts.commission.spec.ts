@@ -5,8 +5,8 @@ function makeService(tierRow: { commissionRate: number } | null) {
   const prisma = {
     tierDefinition: { findUnique: async () => tierRow },
   };
-  // (prisma, notifications, audit, queue, razorpayx)
-  return new PayoutsService(prisma as any, {} as any, {} as any, {} as any, {} as any);
+  // (prisma, notifications, audit, config, queue, razorpayx)
+  return new PayoutsService(prisma as any, {} as any, {} as any, {} as any, {} as any, {} as any);
 }
 
 describe('PayoutsService — tier commission (§6: Bronze 25% → Platinum 15%)', () => {
