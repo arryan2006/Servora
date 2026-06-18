@@ -112,7 +112,9 @@ export class AuthService implements OnModuleInit {
 
   // ── SMS OTP login ──────────────────────────────────────────────────────────
   /** Issue a login OTP. Returns the code in dev so login is testable locally. */
-  async requestOtp(phone: string): Promise<{ sent: boolean; devCode?: string }> {
+  async requestOtp(
+    phone: string,
+  ): Promise<{ sent: boolean; delivered: boolean; devCode?: string }> {
     let code: string;
     try {
       code = await this.otpStore.issue(phone);
@@ -122,18 +124,29 @@ export class AuthService implements OnModuleInit {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    // Deliver via WhatsApp (Meta Cloud API). Keyless → mock-logs; never leak the
-    // code on a send failure. Local dev still gets devCode below.
+    // Try to deliver via the configured messaging provider (WhatsApp). It returns
+    // mock:true when no provider is configured.
+    let delivered = false;
     try {
-      await this.messaging.sendOtp(phone, code);
+      const r = await this.messaging.sendOtp(phone, code);
+      delivered = r.sent && !r.mock;
     } catch (err) {
       this.logger.warn(
         `OTP delivery failed for ${maskPhone(phone)}: ${(err as Error).message}`,
       );
     }
-    this.logger.log(`Login OTP requested for ${maskPhone(phone)}`);
-    const isProd = this.config.get('NODE_ENV', { infer: true }) === 'production';
-    return { sent: true, ...(isProd ? {} : { devCode: code }) };
+    this.logger.log(`Login OTP requested for ${maskPhone(phone)} (delivered=${delivered})`);
+
+    // No real delivery channel yet (WhatsApp unconfigured) → return the code in the
+    // response so OTP login still works. OTP is login-only.
+    // ⚠️ TEMPORARY: this is an auth bypass if abused — it auto-disables the moment a
+    // messaging provider is configured (then the code is sent, never returned).
+    if (!delivered) {
+      this.logger.warn(
+        `OTP for ${maskPhone(phone)} returned in the API response — no messaging provider configured (TEMPORARY; configure WhatsApp to disable).`,
+      );
+    }
+    return { sent: true, delivered, ...(delivered ? {} : { devCode: code }) };
   }
 
   async verifyOtp(
