@@ -17,6 +17,7 @@ import type { Env } from '../../config/env.schema';
 import { CryptoService } from '../../crypto/crypto.service';
 import { PrismaService } from '../../database/prisma.service';
 import { SecurityEventsService } from '../../observability/security-events.service';
+import { MessagingClient } from '../notifications/messaging.client';
 import { UsersService } from '../users/users.service';
 import type { JwtPayload } from './strategies/jwt.strategy';
 import { LoginOtpStore } from './login-otp.store';
@@ -59,6 +60,7 @@ export class AuthService implements OnModuleInit {
     private readonly otpStore: LoginOtpStore,
     private readonly crypto: CryptoService,
     private readonly security: SecurityEventsService,
+    private readonly messaging: MessagingClient,
   ) {}
 
   // ── Registration ──────────────────────────────────────────────────────────
@@ -120,7 +122,15 @@ export class AuthService implements OnModuleInit {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    // Phase 2: log instead of sending via MSG91 (no real keys needed).
+    // Deliver via WhatsApp (Meta Cloud API). Keyless → mock-logs; never leak the
+    // code on a send failure. Local dev still gets devCode below.
+    try {
+      await this.messaging.sendOtp(phone, code);
+    } catch (err) {
+      this.logger.warn(
+        `OTP delivery failed for ${maskPhone(phone)}: ${(err as Error).message}`,
+      );
+    }
     this.logger.log(`Login OTP requested for ${maskPhone(phone)}`);
     const isProd = this.config.get('NODE_ENV', { infer: true }) === 'production';
     return { sent: true, ...(isProd ? {} : { devCode: code }) };

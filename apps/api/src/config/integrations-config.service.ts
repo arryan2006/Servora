@@ -35,7 +35,15 @@ export const ENV_FALLBACK: Record<IntegrationProviderKey, Record<string, keyof E
   razorpayx: { key: 'RAZORPAYX_KEY', secret: 'RAZORPAYX_SECRET' },
   google_maps: { apiKey: 'GOOGLE_MAPS_API_KEY' },
   fcm: { serviceAccount: 'FCM_SERVICE_ACCOUNT' },
-  msg91: { authKey: 'MSG91_AUTH_KEY' },
+  // Messaging/OTP provider slot (enum value stays `msg91` for back-compat;
+  // now provider-agnostic — default WhatsApp via Meta Cloud API).
+  msg91: {
+    provider: 'OTP_PROVIDER', // default 'whatsapp'
+    accessToken: 'WHATSAPP_ACCESS_TOKEN',
+    phoneNumberId: 'WHATSAPP_PHONE_NUMBER_ID',
+    otpTemplate: 'WHATSAPP_OTP_TEMPLATE', // approved authentication template name
+    lang: 'WHATSAPP_TEMPLATE_LANG', // default 'en'
+  },
   s3: {
     accessKeyId: 'AWS_ACCESS_KEY_ID',
     secret: 'AWS_SECRET',

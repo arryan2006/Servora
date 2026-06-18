@@ -47,7 +47,12 @@ export const envSchema = z.object({
   RAZORPAYX_SECRET: z.string().optional(),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
   FCM_SERVICE_ACCOUNT: z.string().optional(),
-  MSG91_AUTH_KEY: z.string().optional(),
+  // OTP / messaging provider (default WhatsApp via Meta Cloud API)
+  OTP_PROVIDER: z.string().optional(), // 'whatsapp' (default)
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_OTP_TEMPLATE: z.string().optional(), // approved auth template name
+  WHATSAPP_TEMPLATE_LANG: z.string().optional(), // default 'en'
   AWS_ACCESS_KEY_ID: z.string().optional(),
   AWS_SECRET: z.string().optional(),
   S3_BUCKET: z.string().optional(),
