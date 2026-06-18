@@ -2,12 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 import { clientConfig } from '@/lib/client-config';
-import { mockIntegrations, type Integration } from '@/lib/integrations-mock';
+import { decorateIntegrations, mockIntegrations, type Integration } from '@/lib/integrations-mock';
 
 export function useIntegrations() {
   return useQuery<Integration[]>({
     queryKey: ['admin', 'integrations'],
-    queryFn: () => (clientConfig.useMocks ? Promise.resolve(mockIntegrations) : api.get('/admin/integrations')),
+    queryFn: async () => {
+      if (clientConfig.useMocks) return mockIntegrations;
+      // Backend returns provider + fields[{field,set}] (no display text) — decorate
+      // with names/purposes/labels so live mode renders the same as mocks.
+      const rows = await api.get('/admin/integrations');
+      return decorateIntegrations(rows as Parameters<typeof decorateIntegrations>[0]);
+    },
   });
 }
 
