@@ -72,6 +72,7 @@ export class CustomersService {
         pincode: this.crypto.encrypt(dto.pincode),
         lat: dto.lat,
         lng: dto.lng,
+        altContact: dto.altContact ?? null,
         isDefault: dto.isDefault ?? false,
       },
     });

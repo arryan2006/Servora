@@ -29,6 +29,7 @@ import { KycModule } from './modules/kyc/kyc.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CouponsModule } from './modules/coupons/coupons.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { PlacesModule } from './modules/places/places.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 import { RatingsModule } from './modules/ratings/ratings.module';
@@ -93,6 +94,7 @@ import { AdminModule } from './modules/admin/admin.module';
     CatalogModule,
     CouponsModule,
     BookingsModule,
+    PlacesModule,
     DispatchModule,
     TrackingModule,
     RatingsModule,

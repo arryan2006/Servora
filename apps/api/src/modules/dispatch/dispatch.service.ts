@@ -194,6 +194,32 @@ export class DispatchService {
       return { accepted: false };
     }
 
+    // Race guard (§5): even if two offers reached this engineer, they may hold
+    // only ONE active job. If they already have one, refuse this accept and pass
+    // the booking on — the backend is the single source of truth.
+    const conflict = await this.prisma.booking.findFirst({
+      where: {
+        engineerId: engineer.id,
+        status: {
+          in: [
+            BookingStatus.assigned,
+            BookingStatus.en_route,
+            BookingStatus.in_progress,
+            BookingStatus.awaiting_payment,
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    if (conflict) {
+      await this.prisma.assignment.update({
+        where: { id: assignmentId },
+        data: { status: AssignmentStatus.declined, respondedAt: new Date() },
+      });
+      await this.offerNext(assignment.bookingId);
+      throw new BadRequestException('You already have an active job — finish it first');
+    }
+
     // Accept: bind the engineer to the job and take it out of the pool.
     await this.prisma.$transaction([
       this.prisma.assignment.update({
@@ -223,6 +249,31 @@ export class DispatchService {
     await this.otp.ensureStartOtp(assignment.bookingId);
     this.logger.log(`Engineer ${engineer.id} accepted booking ${assignment.bookingId}`);
     return { accepted: true, bookingId: assignment.bookingId };
+  }
+
+  /** Re-push any still-open offer to an engineer who just (re)connected — so an
+   *  offer emitted while their socket was momentarily down isn't lost. */
+  async resendOpenOffer(engineerId: string): Promise<void> {
+    const assignment = await this.prisma.assignment.findFirst({
+      where: { engineerId, status: AssignmentStatus.offered },
+      orderBy: { offeredAt: 'desc' },
+      include: { booking: { include: { service: true, address: true } } },
+    });
+    const booking = assignment?.booking;
+    if (!assignment || !booking || booking.status !== BookingStatus.dispatching) return;
+    this.gateway.offerToEngineer(engineerId, {
+      assignmentId: assignment.id,
+      bookingId: booking.id,
+      amount: Number(booking.total),
+      service: booking.service?.name ?? 'Custom request',
+      address: booking.address
+        ? `${this.crypto.decryptMaybe(booking.address.line1)}, ${booking.address.city}`
+        : undefined,
+      distanceM: assignment.distanceM ?? 0,
+      etaMin: etaMinutes(assignment.distanceM ?? 0),
+      countdownSec: OFFER_COUNTDOWN_SEC,
+    });
+    this.logger.log(`Re-sent open offer ${assignment.id} to reconnected engineer ${engineerId}`);
   }
 
   /** Called by the BullMQ processor when an offer times out. */
@@ -389,10 +440,41 @@ export class DispatchService {
     const hits = await this.geo.searchNearby(lng, lat, radiusKm);
     if (hits.length === 0) return [];
     const distanceById = new Map(hits.map((h) => [h.engineerId, h.distanceM]));
+    const nearbyIds = hits.map((h) => h.engineerId);
+
+    // Single source of truth for "busy": (a) an active (non-terminal) booking, or
+    // (b) an OUTSTANDING offer pending their acceptance. Excluding both guarantees
+    // one engineer is never offered/assigned two jobs — even across two bookings
+    // dispatching at the same instant (race-safe at selection time).
+    const [activeBookings, openOffers] = await Promise.all([
+      this.prisma.booking.findMany({
+        where: {
+          engineerId: { in: nearbyIds },
+          status: {
+            in: [
+              BookingStatus.assigned,
+              BookingStatus.en_route,
+              BookingStatus.in_progress,
+              BookingStatus.awaiting_payment,
+            ],
+          },
+        },
+        select: { engineerId: true },
+      }),
+      this.prisma.assignment.findMany({
+        where: { engineerId: { in: nearbyIds }, status: AssignmentStatus.offered },
+        select: { engineerId: true },
+      }),
+    ]);
+    const busy = new Set<string>([
+      ...exclude,
+      ...activeBookings.map((b) => b.engineerId).filter((id): id is string => !!id),
+      ...openOffers.map((o) => o.engineerId),
+    ]);
 
     const engineers = await this.prisma.engineerProfile.findMany({
       where: {
-        id: { in: hits.map((h) => h.engineerId) },
+        id: { in: nearbyIds },
         availability: EngineerAvailability.online,
         approvalStatus: EngineerApprovalStatus.approved,
         currentLoad: { lt: ENGINEER_CAPACITY }, // "free"
@@ -400,7 +482,7 @@ export class DispatchService {
     });
 
     return engineers
-      .filter((e) => !exclude.has(e.id))
+      .filter((e) => !busy.has(e.id))
       .filter((e) => requiredSkills.every((s) => e.skills.includes(s)))
       .map((engineer) => {
         const distanceM = distanceById.get(engineer.id) ?? Number.MAX_SAFE_INTEGER;

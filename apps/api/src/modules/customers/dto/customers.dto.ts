@@ -53,6 +53,11 @@ export class CreateAddressDto {
   @IsLongitude()
   lng!: number;
 
+  @ApiPropertyOptional({ description: 'Alternative contact number for this address' })
+  @IsOptional()
+  @IsString()
+  altContact?: string;
+
   @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()

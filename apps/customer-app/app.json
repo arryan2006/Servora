@@ -8,12 +8,17 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": false,
     "assetBundlePatterns": ["**/*"],
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "io.servora.customer"
     },
     "android": {
-      "package": "io.servora.customer"
+      "package": "io.servora.customer",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0a0f1e"
+      }
     },
     "web": {
       "bundler": "metro",

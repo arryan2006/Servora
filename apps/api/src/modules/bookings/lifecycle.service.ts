@@ -10,12 +10,16 @@ import { BookingStatus, JobEventType } from '@prisma/client';
 import { NotificationChannel } from '@prisma/client';
 
 import { PrismaService } from '../../database/prisma.service';
+import { CryptoService } from '../../crypto/crypto.service';
 import { StorageService } from '../../storage/storage.service';
 import { IncentivesService } from '../incentives/incentives.service';
+import { MailerClient } from '../notifications/mailer.client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OtpService } from '../otp/otp.service';
 import { PaymentsService } from '../payments/payments.service';
 import { PayoutsService } from '../payouts/payouts.service';
+import { BookingsService } from './bookings.service';
+import { InvoicePdfService } from './invoice-pdf.service';
 
 /**
  * Job completion lifecycle (§6, §8.1):
@@ -34,7 +38,35 @@ export class LifecycleService {
     private readonly storage: StorageService,
     private readonly incentives: IncentivesService,
     private readonly notifications: NotificationsService,
+    private readonly crypto: CryptoService,
+    private readonly bookings: BookingsService,
+    private readonly pdf: InvoicePdfService,
+    private readonly mailer: MailerClient,
   ) {}
+
+  /** Email the PDF invoice to the customer after a job completes (best-effort;
+   *  no-op if email isn't configured or the customer has no email on file). */
+  private async emailInvoice(bookingId: string): Promise<void> {
+    if (!(await this.mailer.isConfigured())) return;
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { customer: { include: { user: { select: { email: true } } } } },
+    });
+    const enc = booking?.customer?.user?.email;
+    const email = enc ? this.crypto.decryptMaybe(enc) : null;
+    if (!email) return;
+    const inv = await this.bookings.invoiceData(bookingId);
+    const buffer = await this.pdf.generate(inv);
+    const html = `
+      <p>Hi${inv.company ? ` ${inv.company}` : ''},</p>
+      <p>Thank you for using <b>Servoras</b>. Your job <b>${inv.service}</b> is complete.</p>
+      <p>Invoice <b>${inv.invoiceNo}</b> — total paid <b>Rs. ${Math.round(inv.total).toLocaleString('en-IN')}</b> (incl. GST). The PDF is attached.</p>
+      <p>— Team Servoras</p>`;
+    await this.mailer.send(email, `Your Servoras invoice ${inv.invoiceNo}`, html, [
+      { name: `${inv.invoiceNo}.pdf`, contentType: 'application/pdf', contentBase64: buffer.toString('base64') },
+    ]);
+    this.logger.log(`Invoice ${inv.invoiceNo} emailed for booking ${bookingId}`);
+  }
 
   // ── Customer: read the start OTP (reads it out to the engineer) ───────────
   async getStartOtp(userId: string, bookingId: string) {
@@ -98,17 +130,83 @@ export class LifecycleService {
     return { attached: true };
   }
 
+  /** Attach a proof photo captured in-app, stored inline (data URL) so it works
+   *  without external object storage. Both the engineer and customer can view it.
+   *  Returns the running proof count. */
+  async addProofPhoto(userId: string, bookingId: string, dataUrl: string) {
+    const { booking } = await this.requireEngineerBooking(userId, bookingId);
+    if (booking.status !== BookingStatus.in_progress) {
+      throw new BadRequestException('Add proof while the job is in progress');
+    }
+    if (!dataUrl || !/^data:image\/(jpe?g|png|webp);base64,/.test(dataUrl)) {
+      throw new BadRequestException('Expected a base64 image data URL');
+    }
+    await this.prisma.jobEvent.create({
+      data: { bookingId, type: JobEventType.proof_uploaded, metadata: { dataUrl } },
+    });
+    const count = await this.prisma.jobEvent.count({
+      where: { bookingId, type: JobEventType.proof_uploaded },
+    });
+    return { attached: true, count };
+  }
+
+  /** Optional photo the CUSTOMER attaches (e.g. before paying) — stored alongside
+   *  the engineer's proofs and visible to both. Allowed while the job is live. */
+  async addCustomerPhoto(userId: string, bookingId: string, dataUrl: string) {
+    const customer = await this.prisma.customerProfile.findUnique({ where: { userId } });
+    if (!customer) throw new NotFoundException('Customer profile not found');
+    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.customerId !== customer.id) throw new ForbiddenException('Not your booking');
+    if (!dataUrl || !/^data:image\/(jpe?g|png|webp);base64,/.test(dataUrl)) {
+      throw new BadRequestException('Expected a base64 image data URL');
+    }
+    await this.prisma.jobEvent.create({
+      data: {
+        bookingId,
+        type: JobEventType.proof_uploaded,
+        metadata: { dataUrl, by: 'customer' },
+      },
+    });
+    const count = await this.prisma.jobEvent.count({
+      where: { bookingId, type: JobEventType.proof_uploaded },
+    });
+    return { attached: true, count };
+  }
+
+  /** Proof photos for a booking (engineer who owns it, the customer, or admin). */
+  async listProofs(userId: string, role: string, bookingId: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { customer: true, engineer: true },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    const owns =
+      role === 'admin' ||
+      booking.customer?.userId === userId ||
+      booking.engineer?.userId === userId;
+    if (!owns) throw new ForbiddenException('Not your booking');
+    const events = await this.prisma.jobEvent.findMany({
+      where: { bookingId, type: JobEventType.proof_uploaded },
+      orderBy: { createdAt: 'asc' },
+    });
+    return events
+      .map((e) => (e.metadata as { dataUrl?: string } | null)?.dataUrl)
+      .filter((u): u is string => typeof u === 'string');
+  }
+
   // ── Engineer: mark work done → customer must now pay ──────────────────────
   async completeWork(userId: string, bookingId: string) {
     const { booking } = await this.requireEngineerBooking(userId, bookingId);
     if (booking.status !== BookingStatus.in_progress) {
       throw new BadRequestException(`Cannot complete a '${booking.status}' job`);
     }
+    // At least 2 proof photos are required before the work can be marked done.
     const proofCount = await this.prisma.jobEvent.count({
       where: { bookingId, type: JobEventType.proof_uploaded },
     });
-    if (proofCount === 0) {
-      throw new BadRequestException('Upload at least one proof photo before completing');
+    if (proofCount < 2) {
+      throw new BadRequestException('Take at least 2 proof photos before completing the job');
     }
     await this.prisma.booking.update({
       where: { id: bookingId },
@@ -182,6 +280,10 @@ export class LifecycleService {
     // Update tier progression + award any satisfied quests (§8.4).
     await this.incentives.evaluateOnCompletion(engineerId);
     this.logger.log(`Booking ${bookingId} closed → payout ${payout.id} queued`);
+    // Email the PDF invoice to the customer (best-effort, never blocks closing).
+    void this.emailInvoice(bookingId).catch((e) =>
+      this.logger.warn(`Invoice email failed for ${bookingId}: ${(e as Error).message}`),
+    );
     return { closed: true, payout: { id: payout.id, netAmount: payout.netAmount } };
   }
 

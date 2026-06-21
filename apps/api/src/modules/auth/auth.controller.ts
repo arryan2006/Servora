@@ -7,6 +7,8 @@ import { Public } from '../../common/decorators/public.decorator';
 import { SkipAntiReplay } from '../../common/decorators/skip-anti-replay.decorator';
 import { AuthService, type DeviceInfo } from './auth.service';
 import {
+  EmailOtpRequestDto,
+  EmailOtpVerifyDto,
   LoginDto,
   LogoutDto,
   RefreshDto,
@@ -56,6 +58,24 @@ export class AuthController {
   @ApiOperation({ summary: 'Request an SMS login OTP (dev returns the code)' })
   requestOtp(@Body() dto: RequestOtpDto) {
     return this.authService.requestOtp(dto.phone);
+  }
+
+  @Public()
+  @SkipAntiReplay()
+  @Post('email-otp/request')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send a verification OTP to an email (business signup)' })
+  requestEmailOtp(@Body() dto: EmailOtpRequestDto) {
+    return this.authService.requestEmailOtp(dto.email);
+  }
+
+  @Public()
+  @SkipAntiReplay()
+  @Post('email-otp/verify')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verify an email OTP (unlocks business registration)' })
+  verifyEmailOtp(@Body() dto: EmailOtpVerifyDto) {
+    return this.authService.verifyEmailOtp(dto.email, dto.code);
   }
 
   @Public()

@@ -8,8 +8,9 @@ export const MAX_RADIUS_KM = 25;
 /** Seconds an engineer has to accept before the offer passes on. */
 export const OFFER_COUNTDOWN_SEC = 30;
 
-/** An engineer is "free" while holding fewer than this many active jobs. */
-export const ENGINEER_CAPACITY = 3;
+/** An engineer may hold at most this many active jobs. Strict policy: ONE active
+ *  job at a time — an engineer with any non-terminal job is never offered another. */
+export const ENGINEER_CAPACITY = 1;
 
 /** Ranking weights (lower score = better): distance + load − rating − tier (§7). */
 export const W_DISTANCE_KM = 1;

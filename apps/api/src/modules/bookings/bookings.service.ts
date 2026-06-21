@@ -198,6 +198,34 @@ export class BookingsService {
     });
   }
 
+  /** The engineer's current live job (persists across app navigation/restart).
+   *  Active = accepted but not yet completed/cancelled. Returns null if none. */
+  async activeForEngineer(userId: string) {
+    const engineer = await this.prisma.engineerProfile.findUnique({ where: { userId } });
+    if (!engineer) throw new NotFoundException('Engineer profile not found');
+    const booking = await this.prisma.booking.findFirst({
+      where: {
+        engineerId: engineer.id,
+        status: {
+          in: [
+            BookingStatus.assigned,
+            BookingStatus.en_route,
+            BookingStatus.in_progress,
+            BookingStatus.awaiting_payment,
+          ],
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        service: true,
+        address: true,
+        customer: { select: { companyName: true } },
+        events: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+    return booking ? this.decryptBookingAddress(booking) : null;
+  }
+
   /** Admin jobs table (All / Active / Quote / Completed). */
   listAll(filter: ListFilter = 'all') {
     return this.prisma.booking.findMany({
@@ -240,6 +268,96 @@ export class BookingsService {
     if (booking.customer) delete (booking.customer as { userId?: string }).userId;
     if (booking.engineer) delete (booking.engineer as { userId?: string }).userId;
     return this.decryptBookingAddress(booking);
+  }
+
+  /** Engineer's own jobs, split by active vs completed (Profile → Jobs). */
+  async listForEngineer(userId: string, filter: 'all' | 'active' | 'completed' = 'all') {
+    const engineer = await this.prisma.engineerProfile.findUnique({ where: { userId } });
+    if (!engineer) throw new NotFoundException('Engineer profile not found');
+    const active: BookingStatus[] = [
+      BookingStatus.assigned,
+      BookingStatus.en_route,
+      BookingStatus.in_progress,
+      BookingStatus.awaiting_payment,
+    ];
+    const where: { engineerId: string; status?: { in: BookingStatus[] } } = {
+      engineerId: engineer.id,
+    };
+    if (filter === 'active') where.status = { in: active };
+    else if (filter === 'completed') where.status = { in: [BookingStatus.completed] };
+    const rows = await this.prisma.booking.findMany({
+      where,
+      include: {
+        service: true,
+        address: true,
+        customer: { select: { companyName: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return rows.map((b) => this.decryptBookingAddress(b));
+  }
+
+  /** Invoice / payment breakdown — access-checked variant for the API. */
+  async invoiceFor(userId: string, role: Role, bookingId: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { customer: { select: { userId: true } }, engineer: { select: { userId: true } } },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    this.assertCanView(booking, userId, role);
+    return this.invoiceData(bookingId);
+  }
+
+  /** Invoice / payment breakdown for a job: amounts, GST line, time taken,
+   *  engineer + customer — shared by app summary + PDF + email (no auth check). */
+  async invoiceData(bookingId: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        service: true,
+        addons: { include: { addon: true } },
+        events: { orderBy: { createdAt: 'asc' } },
+        customer: { select: { userId: true, companyName: true } },
+        engineer: { select: { userId: true, fullName: true } },
+        payment: true,
+      },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+
+    const startedEv = booking.events.find(
+      (e) => e.type === JobEventType.started || e.type === JobEventType.arrived,
+    );
+    const completedEv = booking.events.find((e) => e.type === JobEventType.completed);
+    const startMs = startedEv?.createdAt?.getTime();
+    const endMs = completedEv?.createdAt?.getTime();
+    const timeTakenMin =
+      startMs && endMs && endMs > startMs ? Math.round((endMs - startMs) / 60000) : null;
+
+    const subtotal = Number(booking.subtotal);
+    const discount = Number(booking.discount);
+    const tax = Number(booking.tax);
+    const total = Number(booking.total);
+    const taxedBase = subtotal - discount;
+    const gstRate = taxedBase > 0 ? Math.round((tax / taxedBase) * 100) : 18;
+
+    return {
+      bookingId: booking.id,
+      invoiceNo: `SRV-${booking.id.slice(-8).toUpperCase()}`,
+      service: booking.service?.name ?? 'Service',
+      addons: booking.addons.map((a) => ({ name: a.addon?.name ?? 'Add-on', price: Number(a.price) })),
+      engineer: booking.engineer?.fullName ?? null,
+      company: booking.customer?.companyName ?? null,
+      status: booking.status,
+      subtotal,
+      discount,
+      gstRate,
+      gst: tax,
+      total,
+      paid: booking.payment?.status === 'captured' || booking.status === BookingStatus.completed,
+      timeTakenMin,
+      completedAt: completedEv?.createdAt ?? null,
+      createdAt: booking.createdAt,
+    };
   }
 
   // ── Mutations ───────────────────────────────────────────────────────────

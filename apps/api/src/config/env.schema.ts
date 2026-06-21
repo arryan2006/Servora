@@ -63,6 +63,10 @@ export const envSchema = z.object({
   S3_REGION: z.string().optional(), // R2 -> 'auto'
   SES_REGION: z.string().optional(),
   SENDGRID_API_KEY: z.string().optional(),
+  GRAPH_TENANT_ID: z.string().optional(),
+  GRAPH_CLIENT_ID: z.string().optional(),
+  GRAPH_CLIENT_SECRET: z.string().optional(),
+  GRAPH_SENDER: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
 });
 

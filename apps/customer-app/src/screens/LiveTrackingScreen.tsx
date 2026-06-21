@@ -54,7 +54,7 @@ export function LiveTrackingScreen({ route, navigation }: AppScreenProps<'LiveTr
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.bg }} edges={['top']}>
       <AppBar title="Live tracking" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14 }}>
         <StatusBadge tone={dispatched ? 'live' : 'new'} label={dispatched ? 'ENGINEER EN ROUTE' : 'FINDING ENGINEER'} />
         <DispatchMap
           center={engineerPos ?? undefined}

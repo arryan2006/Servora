@@ -292,6 +292,7 @@ model Address {
   pincode      String // ciphertext
   lat          Float
   lng          Float
+  altContact   String? // optional alternative contact number for this address
   // PostGIS point for spatial queries; populated from lat/lng.
   geom         Unsupported("geography(Point, 4326)")?
   isDefault    Boolean         @default(false)

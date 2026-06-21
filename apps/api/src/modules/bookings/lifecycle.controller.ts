@@ -3,9 +3,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { Idempotent } from '../../common/decorators/idempotent.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
+  AddProofPhotoDto,
   AttachProofDto,
   OtpCodeDto,
   PayDto,
@@ -92,6 +94,37 @@ export class LifecycleController {
     @Body() dto: AttachProofDto,
   ) {
     return this.lifecycle.attachProof(userId, id, dto.key);
+  }
+
+  @Post('proof-photo')
+  @Roles(Role.engineer)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Attach a camera proof photo (base64) — min 2 to complete' })
+  addProofPhoto(
+    @CurrentUser('userId') userId: string,
+    @Param('id') id: string,
+    @Body() dto: AddProofPhotoDto,
+  ) {
+    return this.lifecycle.addProofPhoto(userId, id, dto.image);
+  }
+
+  @Post('customer-photo')
+  @Roles(Role.customer)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Customer attaches an optional photo (e.g. before paying)' })
+  addCustomerPhoto(
+    @CurrentUser('userId') userId: string,
+    @Param('id') id: string,
+    @Body() dto: AddProofPhotoDto,
+  ) {
+    return this.lifecycle.addCustomerPhoto(userId, id, dto.image);
+  }
+
+  @Get('proofs')
+  @Roles(Role.engineer, Role.customer, Role.admin)
+  @ApiOperation({ summary: 'Proof photos for the job (engineer / customer / admin)' })
+  proofs(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.lifecycle.listProofs(user.userId, user.role, id);
   }
 
   @Post('complete-work')

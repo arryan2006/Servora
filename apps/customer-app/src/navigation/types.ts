@@ -17,6 +17,11 @@ export type AppStackParamList = {
   Reschedule: { bookingId: string };
   CompletePay: { bookingId: string };
   RateJob: { bookingId: string };
+  OffersDeals: undefined;
+  SavedAddresses: undefined;
+  PaymentMethods: undefined;
+  InvoicesGst: undefined;
+  SupportHelp: undefined;
 };
 
 export type AppScreenProps<T extends keyof AppStackParamList> = NativeStackScreenProps<

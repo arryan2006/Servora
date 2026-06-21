@@ -42,7 +42,7 @@ export function DesignSystemScreen({ navigation }: AuthScreenProps<'DesignSystem
         onBack={() => navigation.goBack()}
         right={<Button title={mode === 'dark' ? '☀︎' : '☾'} variant="ghost" onPress={toggle} />}
       />
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
         <Section title="Buttons">
           <Button title="Primary — Book" onPress={() => {}} />
           <Button title="Amber — Apply coupon" variant="amber" onPress={() => {}} />

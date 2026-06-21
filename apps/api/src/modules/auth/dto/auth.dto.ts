@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import {
   IsEmail,
   IsEnum,
+  IsIn,
   IsOptional,
   IsPhoneNumber,
   IsString,
@@ -34,6 +35,28 @@ export class RegisterDto {
   @IsString()
   @MinLength(2)
   name!: string;
+
+  @ApiPropertyOptional({ enum: ['individual', 'business'], default: 'individual' })
+  @IsOptional()
+  @IsIn(['individual', 'business'])
+  accountType?: 'individual' | 'business';
+}
+
+export class EmailOtpRequestDto {
+  @ApiProperty({ example: 'ops@acme.example' })
+  @IsEmail()
+  email!: string;
+}
+
+export class EmailOtpVerifyDto {
+  @ApiProperty({ example: 'ops@acme.example' })
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({ example: '123456' })
+  @IsString()
+  @MinLength(4)
+  code!: string;
 }
 
 export class LoginDto {

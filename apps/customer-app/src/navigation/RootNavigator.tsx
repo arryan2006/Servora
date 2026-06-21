@@ -1,8 +1,11 @@
 import React from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSessionStore, useTheme } from '@servora/mobile-shared';
+
+import { TabIcon, type TabName } from '../components/TabIcons';
+import { useUI } from '../theme/ui';
 
 import type { AppStackParamList, AuthStackParamList } from './types';
 import { LoginScreen } from '../screens/LoginScreen';
@@ -20,28 +23,47 @@ import { ChangeEngineerScreen } from '../screens/ChangeEngineerScreen';
 import { RescheduleScreen } from '../screens/RescheduleScreen';
 import { CompletePayScreen } from '../screens/CompletePayScreen';
 import { RateJobScreen } from '../screens/RateJobScreen';
+import { OffersDealsScreen } from '../screens/OffersDealsScreen';
+import { SavedAddressesScreen } from '../screens/SavedAddressesScreen';
+import { PaymentMethodsScreen } from '../screens/PaymentMethodsScreen';
+import { InvoicesGstScreen } from '../screens/InvoicesGstScreen';
+import { SupportHelpScreen } from '../screens/SupportHelpScreen';
 
 const Auth = createNativeStackNavigator<AuthStackParamList>();
 const App = createNativeStackNavigator<AppStackParamList>();
 const Tab = createBottomTabNavigator();
 
-function TabIcon({ icon, color }: { icon: string; color: string }) {
-  // Emoji glyphs keep the tab bar dependency-free for Phase 2.
-  return <Text style={{ fontSize: 18, color }}>{icon}</Text>;
-}
+// route name → icon + label ("Offers" route shows as "Wallet" per Figma).
+const TAB_META: Record<string, { icon: TabName; label: string }> = {
+  Home: { icon: 'Home', label: 'Home' },
+  Bookings: { icon: 'Bookings', label: 'Bookings' },
+  Offers: { icon: 'Wallet', label: 'Wallet' },
+  Profile: { icon: 'Profile', label: 'Profile' },
+};
 
 function Tabs() {
-  const t = useTheme();
-  const icons: Record<string, string> = { Home: '🏠', Bookings: '🧾', Offers: '🎁', Profile: '👤' };
+  const C = useUI();
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: t.colors.primary,
-        tabBarInactiveTintColor: t.colors.muted,
-        tabBarStyle: { backgroundColor: t.colors.surface, borderTopColor: t.colors.line },
-        tabBarIcon: ({ color }) => <TabIcon icon={icons[route.name] ?? '•'} color={color} />,
-      })}
+      screenOptions={({ route }) => {
+        const meta = TAB_META[route.name] ?? { icon: 'Home' as TabName, label: route.name };
+        return {
+          headerShown: false,
+          tabBarActiveTintColor: C.indigo,
+          tabBarInactiveTintColor: C.muted,
+          tabBarLabel: meta.label,
+          tabBarStyle: {
+            backgroundColor: C.bg,
+            borderTopColor: C.border,
+            borderTopWidth: 1,
+            height: 64,
+            paddingTop: 10,
+            paddingBottom: 10,
+          },
+          tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+          tabBarIcon: ({ color }) => <TabIcon name={meta.icon} color={color} size={24} />,
+        };
+      }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Bookings" component={BookingsScreen} />
@@ -63,6 +85,11 @@ function AppStack() {
       <App.Screen name="Reschedule" component={RescheduleScreen} />
       <App.Screen name="CompletePay" component={CompletePayScreen} />
       <App.Screen name="RateJob" component={RateJobScreen} />
+      <App.Screen name="OffersDeals" component={OffersDealsScreen} />
+      <App.Screen name="SavedAddresses" component={SavedAddressesScreen} />
+      <App.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
+      <App.Screen name="InvoicesGst" component={InvoicesGstScreen} />
+      <App.Screen name="SupportHelp" component={SupportHelpScreen} />
     </App.Navigator>
   );
 }

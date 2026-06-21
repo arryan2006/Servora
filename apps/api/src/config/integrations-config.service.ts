@@ -51,7 +51,15 @@ export const ENV_FALLBACK: Record<IntegrationProviderKey, Record<string, keyof E
     endpoint: 'S3_ENDPOINT', // S3-compatible: R2 -> https://<accountid>.r2.cloudflarestorage.com
     region: 'S3_REGION', // R2 -> 'auto'
   },
-  email: { sesRegion: 'SES_REGION', sendgridApiKey: 'SENDGRID_API_KEY' },
+  email: {
+    sesRegion: 'SES_REGION',
+    sendgridApiKey: 'SENDGRID_API_KEY',
+    // Microsoft 365 / Graph (client-credentials app-only mail send).
+    graphTenantId: 'GRAPH_TENANT_ID',
+    graphClientId: 'GRAPH_CLIENT_ID',
+    graphClientSecret: 'GRAPH_CLIENT_SECRET',
+    graphSender: 'GRAPH_SENDER', // mailbox UPN that sends (e.g. noreply@yourdomain)
+  },
   sentry: { dsn: 'SENTRY_DSN' },
 };
 

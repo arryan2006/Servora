@@ -1,5 +1,6 @@
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
@@ -14,8 +15,14 @@ async function bootstrap() {
   initSentry();
   // rawBody is needed to verify the Razorpay webhook signature (§6).
   // bufferLogs so early logs go through the redaction logger (§A6).
-  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
   app.useLogger(app.get(Logger)); // route all Nest logs through pino (redacted)
+  // Allow inline base64 proof-of-work photos (default body limit is ~100kb).
+  app.useBodyParser('json', { limit: '15mb' });
+  app.useBodyParser('urlencoded', { limit: '15mb', extended: true });
   const isProd = process.env.NODE_ENV === 'production';
 
   // ── Security headers (§A1, §A5) ──

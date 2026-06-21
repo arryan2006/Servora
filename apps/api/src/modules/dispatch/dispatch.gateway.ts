@@ -57,6 +57,8 @@ export class DispatchGateway implements OnGatewayConnection {
       socket.data.engineerId = engineer.id;
       await socket.join(engineerRoom(engineer.id));
       this.logger.debug(`Engineer ${engineer.id} connected to dispatch`);
+      // Deliver any offer that went out while this socket was momentarily down.
+      void this.dispatch.resendOpenOffer(engineer.id).catch(() => undefined);
     }
   }
 
@@ -80,7 +82,17 @@ export class DispatchGateway implements OnGatewayConnection {
 
   // ── Server → engineer pushes (called by DispatchService) ──
   offerToEngineer(engineerId: string, payload: Record<string, unknown>): void {
-    this.server.to(engineerRoom(engineerId)).emit('job:offer', payload);
+    const room = engineerRoom(engineerId);
+    void this.server
+      .in(room)
+      .fetchSockets()
+      .then((sockets) =>
+        this.logger.log(
+          `job:offer → ${engineerId}: ${sockets.length} live socket(s) in room`,
+        ),
+      )
+      .catch(() => undefined);
+    this.server.to(room).emit('job:offer', payload);
   }
 
   cancelOffer(engineerId: string, assignmentId: string): void {

@@ -1,58 +1,136 @@
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppBar, Button, Card, Chip, StarRating, useTheme } from '@servora/mobile-shared';
 
 import type { AppScreenProps } from '../navigation/types';
 import { useBookingStore } from '../store/booking.store';
-import { fieldStyle } from '../components/field';
+import { useUI } from '../theme/ui';
 
-const ENG_TAGS = ['Professional', 'On time', 'Skilled', 'Polite'];
-const PLATFORM_TAGS = ['Easy booking', 'Fair price', 'Good support'];
+
+const ENG_TAGS = ['Professional', 'On Time', 'Skilled', 'Polite'];
+const PLATFORM_TAGS = ['Easy Booking', 'Fair Price', 'Good Support'];
+
+function initials(name?: string) {
+  if (!name) return 'EN';
+  const p = name.trim().split(/\s+/);
+  return ((p[0]?.[0] ?? '') + (p[1]?.[0] ?? '')).toUpperCase() || 'EN';
+}
+
+function StarRow({ value, onChange, size = 34 }: { value: number; onChange: (v: number) => void; size?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Pressable key={i} onPress={() => onChange(i)} hitSlop={4}>
+          <Text style={{ fontSize: size, color: i <= value ? '#f59e0b' : '#4b5563' }}>★</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function TagChip({ label, on, onPress, muted }: { label: string; on: boolean; onPress: () => void; muted: string }) {
+  return (
+    <Pressable onPress={onPress} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 34, backgroundColor: on ? '#6366f1' : 'transparent', borderWidth: on ? 0 : 1, borderColor: muted }}>
+      <Text style={{ color: on ? '#ffffff' : muted, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export function RateJobScreen({ route, navigation }: AppScreenProps<'RateJob'>) {
-  const t = useTheme();
+  const C = useUI();
   const rate = useBookingStore((s) => s.rate);
+  const booking = useBookingStore((s) => s.bookings.find((b) => b.id === route.params.bookingId));
+
   const [engStars, setEngStars] = useState(5);
   const [platformStars, setPlatformStars] = useState(5);
-  const [engTags, setEngTags] = useState<Record<string, boolean>>({});
+  const [engTags, setEngTags] = useState<Record<string, boolean>>({ Professional: true, 'On Time': true });
+  const [platformTags, setPlatformTags] = useState<Record<string, boolean>>({ 'Easy Booking': true });
   const [review, setReview] = useState('');
+  const [publicReview, setPublicReview] = useState(true);
 
   const submit = () => {
     rate(route.params.bookingId);
     navigation.navigate('Tabs');
   };
 
+  const engName = booking?.engineer?.name;
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.bg }} edges={['top']}>
-      <AppBar title="Rate the job" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
-        {/* Engineer rating — public */}
-        <Card style={{ gap: 10 }}>
-          <Text style={{ color: t.colors.ink, fontWeight: '700' }}>Rate your engineer</Text>
-          <Text style={{ color: t.colors.muted, fontSize: 12 }}>Public — shows on their profile.</Text>
-          <StarRating value={engStars} onChange={setEngStars} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {ENG_TAGS.map((tag) => (
-              <Chip key={tag} label={tag} selected={!!engTags[tag]} onPress={() => setEngTags((s) => ({ ...s, [tag]: !s[tag] }))} />
-            ))}
-          </View>
-          <TextInput value={review} onChangeText={setReview} placeholder="Write a review (optional)" placeholderTextColor={t.colors.muted} style={[fieldStyle(t), { height: 80, textAlignVertical: 'top' }]} multiline />
-        </Card>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+        {/* App bar */}
+        <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={{ position: 'absolute', left: 24 }}>
+            <Text style={{ color: C.white, fontSize: 24 }}>←</Text>
+          </Pressable>
+          <Text style={{ color: C.white, fontSize: 20, fontWeight: '800' }}>Rate Experience</Text>
+        </View>
 
-        {/* Platform rating — internal */}
-        <Card style={{ gap: 10 }}>
-          <Text style={{ color: t.colors.ink, fontWeight: '700' }}>Rate Servora</Text>
-          <Text style={{ color: t.colors.muted, fontSize: 12 }}>Internal — helps us improve.</Text>
-          <StarRating value={platformStars} onChange={setPlatformStars} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {PLATFORM_TAGS.map((tag) => <Chip key={tag} label={tag} />)}
-          </View>
-        </Card>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {/* Rate engineer */}
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: C.border, padding: 16, gap: 20 }}>
+            <Text style={{ color: C.white, fontSize: 20, fontWeight: '800' }}>Rate your Engineer</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.indigo, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: C.white, fontSize: 20, fontWeight: '800' }}>{initials(engName)}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.white, fontSize: 16, fontWeight: '800' }}>{engName ?? 'Your Engineer'}</Text>
+                <Text style={{ color: C.muted, fontSize: 13 }}>Service Engineer</Text>
+              </View>
+            </View>
 
-        <Button title="Submit ratings" block onPress={submit} />
-        <Button title="Skip for now" variant="ghost" block onPress={() => navigation.navigate('Tabs')} />
-      </ScrollView>
-    </SafeAreaView>
+            <StarRow value={engStars} onChange={setEngStars} />
+
+            <View style={{ gap: 10 }}>
+              <Text style={{ color: C.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>What went well?</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {ENG_TAGS.map((tag) => (
+                  <TagChip key={tag} label={tag} on={!!engTags[tag]} muted={C.muted} onPress={() => setEngTags((s) => ({ ...s, [tag]: !s[tag] }))} />
+                ))}
+              </View>
+            </View>
+
+            <TextInput
+              value={review}
+              onChangeText={setReview}
+              placeholder="Share your experience with the engineer..."
+              placeholderTextColor={C.muted}
+              multiline
+              style={{ height: 80, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(249,250,251,0.08)', padding: 12, color: C.ink, fontSize: 13, textAlignVertical: 'top' }}
+            />
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: C.ink, fontSize: 15, fontWeight: '500' }}>Public review</Text>
+              <Pressable onPress={() => setPublicReview((v) => !v)} style={{ width: 44, height: 24, borderRadius: 12, backgroundColor: publicReview ? C.indigo : C.grey, justifyContent: 'center', paddingHorizontal: 2, alignItems: publicReview ? 'flex-end' : 'flex-start' }}>
+                <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.white }} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Rate Servora */}
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: C.border, padding: 14, gap: 16 }}>
+            <Text style={{ color: C.white, fontSize: 16, fontWeight: '800' }}>Rate Servora</Text>
+            <StarRow value={platformStars} onChange={setPlatformStars} size={28} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {PLATFORM_TAGS.map((tag) => (
+                <TagChip key={tag} label={tag} on={!!platformTags[tag]} muted={C.muted} onPress={() => setPlatformTags((s) => ({ ...s, [tag]: !s[tag] }))} />
+              ))}
+            </View>
+            <Text style={{ color: C.muted, fontSize: 13, fontStyle: 'italic' }}>Internal feedback only</Text>
+          </View>
+
+          {/* Actions */}
+          <View style={{ gap: 16, paddingTop: 4 }}>
+            <Pressable onPress={submit} style={{ height: 56, borderRadius: 99, backgroundColor: C.indigo, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: C.white, fontSize: 16, fontWeight: '900' }}>Submit Reviews</Text>
+            </Pressable>
+            <Pressable onPress={() => navigation.navigate('Tabs')} hitSlop={6}>
+              <Text style={{ color: C.cyan, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>Skip for now</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }

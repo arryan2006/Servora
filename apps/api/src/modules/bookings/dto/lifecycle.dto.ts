@@ -32,6 +32,15 @@ export class AttachProofDto {
   key!: string;
 }
 
+export class AddProofPhotoDto {
+  // A base64 image data URL captured by the engineer's camera, stored inline
+  // (works without external object storage).
+  @ApiProperty({ example: 'data:image/jpeg;base64,/9j/4AAQ...' })
+  @IsString()
+  @Length(100, 8_000_000)
+  image!: string;
+}
+
 export class PayDto {
   @ApiProperty({ enum: ['upi', 'card', 'netbanking'] })
   @IsIn(['upi', 'card', 'netbanking'])

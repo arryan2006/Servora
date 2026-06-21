@@ -8,6 +8,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { PayoutsModule } from '../payouts/payouts.module';
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
+import { InvoicePdfService } from './invoice-pdf.service';
 import { LifecycleController } from './lifecycle.controller';
 import { LifecycleService } from './lifecycle.service';
 
@@ -21,7 +22,7 @@ import { LifecycleService } from './lifecycle.service';
     PayoutsModule,
   ],
   controllers: [BookingsController, LifecycleController],
-  providers: [BookingsService, LifecycleService],
+  providers: [BookingsService, LifecycleService, InvoicePdfService],
   exports: [BookingsService],
 })
 export class BookingsModule {}

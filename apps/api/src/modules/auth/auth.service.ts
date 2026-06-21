@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -17,9 +18,11 @@ import type { Env } from '../../config/env.schema';
 import { CryptoService } from '../../crypto/crypto.service';
 import { PrismaService } from '../../database/prisma.service';
 import { SecurityEventsService } from '../../observability/security-events.service';
+import { MailerClient } from '../notifications/mailer.client';
 import { MessagingClient } from '../notifications/messaging.client';
 import { UsersService } from '../users/users.service';
 import type { JwtPayload } from './strategies/jwt.strategy';
+import { EmailOtpStore } from './email-otp.store';
 import { LoginOtpStore } from './login-otp.store';
 import type { LoginDto, RegisterDto } from './dto/auth.dto';
 
@@ -61,12 +64,54 @@ export class AuthService implements OnModuleInit {
     private readonly crypto: CryptoService,
     private readonly security: SecurityEventsService,
     private readonly messaging: MessagingClient,
+    private readonly emailOtp: EmailOtpStore,
+    private readonly mailer: MailerClient,
   ) {}
+
+  // ── Email OTP (business customer verification) ──────────────────────────────
+  /** Issue an email OTP. Returns the code in dev when email isn't configured. */
+  async requestEmailOtp(
+    email: string,
+  ): Promise<{ sent: boolean; delivered: boolean; devCode?: string }> {
+    let code: string;
+    try {
+      code = await this.emailOtp.issue(email);
+    } catch (err) {
+      throw new HttpException((err as Error).message, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    let delivered = false;
+    try {
+      const html = `<p>Your Servoras verification code is:</p>
+        <p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p>
+        <p>It expires in 10 minutes.</p>`;
+      const r = await this.mailer.send(email, 'Your Servoras verification code', html);
+      delivered = r.sent && !r.mock;
+    } catch (err) {
+      this.logger.warn(`Email OTP delivery failed: ${(err as Error).message}`);
+    }
+    return { sent: true, delivered, ...(delivered ? {} : { devCode: code }) };
+  }
+
+  /** Verify an email OTP — sets a short-lived "verified" marker for registration. */
+  async verifyEmailOtp(email: string, code: string): Promise<{ verified: boolean }> {
+    const ok = await this.emailOtp.verify(email, code);
+    if (!ok) throw new UnauthorizedException('Invalid or expired code');
+    return { verified: true };
+  }
 
   // ── Registration ──────────────────────────────────────────────────────────
   async register(dto: RegisterDto, device: DeviceInfo = {}): Promise<AuthTokens> {
     if (dto.role !== Role.customer && dto.role !== Role.engineer) {
       throw new ConflictException('Only customer or engineer can self-register');
+    }
+    // Business customers must provide an email and prove it via OTP first (§ reg).
+    if (dto.role === Role.customer && dto.accountType === 'business') {
+      if (!dto.email) {
+        throw new BadRequestException('Business accounts require an email address');
+      }
+      if (!(await this.emailOtp.isVerified(dto.email))) {
+        throw new BadRequestException('Please verify your email with the OTP first');
+      }
     }
     // Uniform message — don't reveal which field (or that an account) exists
     // (§A6 no enumeration). True elimination needs async email/SMS verification;
