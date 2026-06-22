@@ -1,14 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardMuted, CardTitle } from '@/components/ui/card';
 import { loginRequest } from '@/lib/api-client';
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = React.useState('super@servora.io');
   const [password, setPassword] = React.useState('Servora@123');
   const [error, setError] = React.useState<string | null>(null);
@@ -20,10 +18,13 @@ export default function AdminLoginPage() {
     setLoading(true);
     try {
       await loginRequest(email, password);
-      router.replace('/admin/dashboard');
+      // Hard navigation (not router.replace): forces the server to re-render the
+      // admin layout with the freshly-set httpOnly cookie. A soft client nav can
+      // serve the router's cached (unauthenticated) RSC for /admin/dashboard,
+      // which bounces straight back to /login — the redirect loop.
+      window.location.assign('/admin/dashboard');
     } catch {
       setError('Invalid credentials'); // uniform — no enumeration (B-A6)
-    } finally {
       setLoading(false);
     }
   };

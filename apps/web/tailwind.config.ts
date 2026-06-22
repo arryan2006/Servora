@@ -22,6 +22,8 @@ const config: Config = {
         signal: { DEFAULT: 'var(--signal)', soft: 'var(--signal-soft)' },
         success: { DEFAULT: 'var(--success)', soft: 'var(--success-soft)' },
         danger: { DEFAULT: 'var(--danger)', soft: 'var(--danger-soft)' },
+        purple: { DEFAULT: 'var(--purple)', soft: 'var(--purple-soft)' },
+        sidebar: 'var(--sidebar)',
       },
       borderRadius: { sm: '0.75rem', DEFAULT: '1.125rem', lg: '1.5rem' },
       fontFamily: {

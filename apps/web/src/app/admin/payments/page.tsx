@@ -1,118 +1,156 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import * as React from 'react';
+
 import { usePayments, usePayouts, useMarkPayoutPaid } from '@/features/admin/queries2';
-import { formatINR } from '@/lib/utils';
+import { cn, formatINR } from '@/lib/utils';
+
+const TXN_STATUS: Record<string, string> = {
+  Completed: 'bg-success/10 text-success',
+  Pending: 'bg-signal/10 text-signal',
+  Captured: 'bg-purple/10 text-purple',
+  Paid: 'bg-success/10 text-success',
+  Refunded: 'bg-danger/10 text-danger',
+};
 
 export default function PaymentsPage() {
   const { data, isLoading } = usePayments();
   if (isLoading || !data) return <p className="text-muted">Loading…</p>;
 
+  // Flatten each job's transaction into Figma-style txn rows (Customer Payment + Commission).
+  const txns = data.transactions.flatMap((t, i) => {
+    const id = t.jobId.replace(/\D/g, '').slice(-4) || String(1840 + i);
+    const out: { txn: string; type: string; entity: string; job: string; amount: number; status: string; neg?: boolean }[] = [];
+    out.push({
+      txn: `TXN-${id}`,
+      type: 'Customer Payment',
+      entity: t.customer,
+      job: t.jobId,
+      amount: t.customerPaid ?? 0,
+      status: t.state === 'captured' ? 'Completed' : 'Pending',
+    });
+    if (t.commission) {
+      out.push({ txn: `TXN-${id}C`, type: 'Commission', entity: '—', job: t.jobId, amount: t.commission, status: 'Captured' });
+    }
+    return out;
+  });
+
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="font-display text-2xl font-bold">Payments &amp; payouts</h1>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Kpi label="To collect on completion" value={formatINR(data.kpis.toCollect)} />
-        <Kpi label="Commission (captured)" value={formatINR(data.kpis.commission)} />
-        <Kpi label="Pending payouts" value={formatINR(data.kpis.pendingPayouts)} />
+    <div className="flex flex-col gap-8">
+      {/* KPI row */}
+      <div className="grid gap-6 sm:grid-cols-3">
+        <Kpi label="To Collect on Completion" value={formatINR(data.kpis.toCollect)} accent="bg-signal" />
+        <Kpi label="Commission Captured" value={formatINR(data.kpis.commission)} accent="bg-success" />
+        <Kpi label="Pending Payouts" value={formatINR(data.kpis.pendingPayouts)} accent="bg-danger" />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="px-4 py-2.5 font-medium">Job</th>
-              <th className="px-4 py-2.5 font-medium">Customer</th>
-              <th className="px-4 py-2.5 font-medium">Customer paid</th>
-              <th className="px-4 py-2.5 font-medium">Engineer payout</th>
-              <th className="px-4 py-2.5 font-medium">Commission</th>
-              <th className="px-4 py-2.5 font-medium">State</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.transactions.map((t) => (
-              <tr key={t.jobId} className="border-b border-line/60 last:border-0">
-                <td className="px-4 py-3 font-mono text-xs">{t.jobId}</td>
-                <td className="px-4 py-3">{t.customer}</td>
-                <td className="px-4 py-3">{t.customerPaid ? formatINR(t.customerPaid) : '—'}</td>
-                <td className="px-4 py-3">{t.payout ? formatINR(t.payout) : '—'}</td>
-                <td className="px-4 py-3">{t.commission ? formatINR(t.commission) : '—'}</td>
-                <td className="px-4 py-3">
-                  {t.state === 'captured' ? (
-                    <Badge tone="success">Captured</Badge>
-                  ) : (
-                    <Badge tone="muted">Charges on completion</Badge>
-                  )}
-                </td>
+      {/* Recent transactions */}
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+        <div className="flex items-center justify-between p-5">
+          <h2 className="font-display text-lg font-bold text-ink">Recent Transactions</h2>
+          <button className="text-sm font-semibold text-primary">Download CSV</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-xs font-bold uppercase tracking-wide text-muted">
+                <th className="px-5 py-3 font-bold">Txn ID</th>
+                <th className="px-5 py-3 font-bold">Type</th>
+                <th className="px-5 py-3 font-bold">Entity</th>
+                <th className="px-5 py-3 font-bold">Job</th>
+                <th className="px-5 py-3 font-bold">Amount</th>
+                <th className="px-5 py-3 font-bold">Status</th>
+                <th className="px-5 py-3 font-bold">Date</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {txns.map((t) => (
+                <tr key={t.txn} className="border-b border-line/60 last:border-0">
+                  <td className="px-5 py-4 font-mono text-[13px] text-muted">{t.txn}</td>
+                  <td className="px-5 py-4 font-medium text-ink">{t.type}</td>
+                  <td className="px-5 py-4 text-ink">{t.entity}</td>
+                  <td className="px-5 py-4 font-mono text-[13px] text-muted">{t.job}</td>
+                  <td className="px-5 py-4 font-mono text-[13px] font-bold text-ink">{t.amount ? formatINR(t.amount) : '—'}</td>
+                  <td className="px-5 py-4">
+                    <span className={cn('inline-flex rounded-full px-2.5 py-1 text-xs font-bold', TXN_STATUS[t.status] ?? 'bg-muted/10 text-muted')}>{t.status}</span>
+                  </td>
+                  <td className="px-5 py-4 text-xs text-muted">—</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <PendingPayouts />
     </div>
   );
 }
 
-/** Manual payouts (§no-RazorpayX): admin transfers money and marks each paid with a UTR. */
+/** Manual payouts: admin transfers money, enters UTR inline, and marks each paid. */
 function PendingPayouts() {
   const { data, isLoading } = usePayouts();
   const markPaid = useMarkPayoutPaid();
+  const [utr, setUtr] = React.useState<Record<string, string>>({});
 
   const onMarkPaid = (id: string) => {
-    const reference = window.prompt('Bank/UTR reference for this transfer (optional):') ?? undefined;
-    markPaid.mutate({ id, reference: reference || undefined });
+    markPaid.mutate({ id, reference: utr[id]?.trim() || undefined });
   };
 
+  const pending = (data ?? []).filter((p) => p.status !== 'paid');
+
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="font-display text-lg font-bold">Engineer payouts</h2>
-      <p className="text-sm text-muted">
-        Transfer the net amount to the engineer (UPI/bank), then mark it paid with the reference.
-      </p>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+    <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+      <div className="flex items-center justify-between p-5">
+        <h2 className="font-display text-lg font-bold text-ink">Pending Payouts</h2>
+        <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-bg">Bulk Mark Paid</button>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] text-left text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="px-4 py-2.5 font-medium">Payout</th>
-              <th className="px-4 py-2.5 font-medium">Engineer</th>
-              <th className="px-4 py-2.5 font-medium">Net amount</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-              <th className="px-4 py-2.5 font-medium">Reference</th>
-              <th className="px-4 py-2.5 font-medium text-right">Action</th>
+            <tr className="border-b border-line text-xs font-bold uppercase tracking-wide text-muted">
+              <th className="px-5 py-3 font-bold">Engineer</th>
+              <th className="px-5 py-3 font-bold">Job</th>
+              <th className="px-5 py-3 font-bold">Net Amount</th>
+              <th className="px-5 py-3 font-bold">Status</th>
+              <th className="px-5 py-3 font-bold">UTR Entry</th>
+              <th className="px-5 py-3 text-right font-bold">Action</th>
             </tr>
           </thead>
           <tbody>
-            {isLoading && (
-              <tr><td colSpan={6} className="px-4 py-3 text-muted">Loading…</td></tr>
-            )}
-            {!isLoading && (data?.length ?? 0) === 0 && (
-              <tr><td colSpan={6} className="px-4 py-3 text-muted">No payouts yet.</td></tr>
-            )}
+            {isLoading && <tr><td colSpan={6} className="px-5 py-6 text-muted">Loading…</td></tr>}
+            {!isLoading && (data?.length ?? 0) === 0 && <tr><td colSpan={6} className="px-5 py-6 text-muted">No payouts yet.</td></tr>}
             {data?.map((p) => (
               <tr key={p.id} className="border-b border-line/60 last:border-0">
-                <td className="px-4 py-3 font-mono text-xs">{p.bookingId}</td>
-                <td className="px-4 py-3">{p.engineer}</td>
-                <td className="px-4 py-3 font-medium">{formatINR(p.net)}</td>
-                <td className="px-4 py-3">
-                  {p.status === 'paid'
-                    ? <Badge tone="success">Paid</Badge>
-                    : <Badge tone="muted">Pending</Badge>}
+                <td className="px-5 py-4 font-bold text-ink">{p.engineer}</td>
+                <td className="px-5 py-4 font-mono text-[13px] text-muted">{p.bookingId}</td>
+                <td className="px-5 py-4 font-mono text-base font-bold text-ink">{formatINR(p.net)}</td>
+                <td className="px-5 py-4">
+                  <span className={cn('inline-flex rounded-full px-2.5 py-1 text-xs font-bold', p.status === 'paid' ? 'bg-success/10 text-success' : 'bg-signal/10 text-signal')}>
+                    {p.status === 'paid' ? 'Paid' : 'Pending'}
+                  </span>
                 </td>
-                <td className="px-4 py-3 font-mono text-xs">{p.reference ?? '—'}</td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-5 py-4">
+                  {p.status === 'paid' ? (
+                    <span className="font-mono text-xs text-muted">{p.reference ?? '—'}</span>
+                  ) : (
+                    <input
+                      value={utr[p.id] ?? ''}
+                      onChange={(e) => setUtr((u) => ({ ...u, [p.id]: e.target.value }))}
+                      placeholder="Enter UTR number"
+                      className="h-9 w-[200px] rounded-md border border-line bg-surface px-3 text-xs text-ink placeholder:text-muted outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  )}
+                </td>
+                <td className="px-5 py-4 text-right">
                   {p.status !== 'paid' && (
-                    <Button
-                      variant="primary"
+                    <button
                       onClick={() => onMarkPaid(p.id)}
                       disabled={markPaid.isPending}
+                      className="rounded-md border border-signal bg-signal/10 px-3 py-1.5 text-xs font-bold text-signal disabled:opacity-50"
                     >
-                      Mark paid
-                    </Button>
+                      Mark Paid
+                    </button>
                   )}
                 </td>
               </tr>
@@ -120,15 +158,18 @@ function PendingPayouts() {
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   );
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({ label, value, accent }: { label: string; value: string; accent: string }) {
   return (
-    <Card>
-      <div className="text-sm text-muted">{label}</div>
-      <div className="mt-1 font-display text-2xl font-extrabold">{value}</div>
-    </Card>
+    <div className="flex h-[140px] flex-col rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <div className="text-xs font-bold uppercase tracking-wide text-muted">{label}</div>
+      <div className="mt-auto flex items-end justify-between">
+        <div className="font-display text-[32px] font-bold leading-none text-ink">{value}</div>
+        <div className={`h-1 w-10 rounded-full ${accent}`} />
+      </div>
+    </div>
   );
 }
