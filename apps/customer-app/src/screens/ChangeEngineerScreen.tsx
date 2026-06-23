@@ -8,7 +8,7 @@ import { mockEngineers } from '../services/mock/data';
 import { useUI } from '../theme/ui';
 
 
-const AVATAR = ['#6366f1', '#ef4444', '#06b6d4', '#10b981', '#f59e0b'];
+const AVATAR = ['#a855f7', '#ef4444', '#22d3ee', '#10b981', '#f59e0b'];
 
 function initials(name: string) {
   const p = name.trim().split(/\s+/);

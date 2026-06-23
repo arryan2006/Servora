@@ -10,8 +10,8 @@ import { useLogout } from '../features/auth';
 import { useUI } from '../theme/ui';
 
 const SKILLS = [
-  { label: 'Networking', color: '#6366f1' },
-  { label: 'Cloud', color: '#06b6d4' },
+  { label: 'Networking', color: '#a855f7' },
+  { label: 'Cloud', color: '#22d3ee' },
   { label: 'Security', color: '#ef4444' },
   { label: 'Sysadmin', color: '#f59e0b' },
 ];

@@ -6,7 +6,7 @@ import { View } from 'react-native';
 // app's Release build → white screen). Filled silhouettes tint with `color`.
 export type TabName = 'Home' | 'Bookings' | 'Wallet' | 'Profile';
 
-const CUTOUT = '#0a0f1e'; // tab-bar background, for "holes"
+const CUTOUT = '#0d0d1a'; // tab-bar background, for "holes"
 
 export function TabIcon({ name, color, size = 24 }: { name: TabName; color: string; size?: number }) {
   const s = size / 24; // scale factor (icons designed on a 24px grid)

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useUI } from '../theme/ui';
-
+import { useUI, cardShadow } from '../theme/ui';
 
 const TXNS = [
   { icon: '⬇️', title: 'Referral Bonus', date: 'Jun 18, 2025', amount: '+₹500', credit: true },
@@ -11,107 +10,132 @@ const TXNS = [
   { icon: '⭐', title: 'Rating Reward', date: 'May 28, 2025', amount: '+₹100', credit: true },
 ];
 
+const STAT_LIST = [
+  { label: 'Earned', value: '₹1,250', color: '#10b981' },
+  { label: 'Used', value: '₹500', color: '#22d3ee' },
+  { label: 'Referrals', value: '3', color: '#f59e0b' },
+];
+
 export function OffersScreen() {
   const C = useUI();
   const [filter, setFilter] = useState<'All' | 'Credits' | 'Debits'>('All');
-  const txns = TXNS.filter((t) => (filter === 'All' ? true : filter === 'Credits' ? t.credit : !t.credit));
+  const txns = TXNS.filter((t) => filter === 'All' ? true : filter === 'Credits' ? t.credit : !t.credit);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        {/* App bar */}
-        <View style={{ height: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
-          <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>Servora Wallet</Text>
+
+        {/* Header */}
+        <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 }}>
+          <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 }}>Wallet</Text>
+          <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Your credits & earnings</Text>
         </View>
 
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-          {/* Hero balance */}
-          <View style={{ paddingHorizontal: 24, paddingVertical: 8 }}>
-            <View style={{ backgroundColor: C.indigo, borderRadius: 20, padding: 24, gap: 20, alignItems: 'center' }}>
-              <View style={{ alignItems: 'center', gap: 4 }}>
-                <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>Total Balance</Text>
-                <Text style={{ color: C.white, fontSize: 52, fontWeight: '800' }}>₹750</Text>
-                <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }}>Available for your next booking</Text>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+
+          {/* Balance card */}
+          <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
+            <View
+              style={{
+                borderRadius: 24, padding: 24, gap: 20, alignItems: 'center',
+                backgroundColor: C.dark ? '#13132a' : '#ffffff',
+                borderWidth: 1,
+                borderColor: C.dark ? 'rgba(168,85,247,0.3)' : 'rgba(168,85,247,0.2)',
+                ...cardShadow(C.dark),
+              }}
+            >
+              {/* Decorative orb */}
+              <View style={{ position: 'absolute', top: -20, right: -20, width: 120, height: 120, borderRadius: 60, backgroundColor: C.dark ? 'rgba(34,211,238,0.06)' : 'rgba(34,211,238,0.05)' }} />
+
+              <View style={{ alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.green }} />
+                  <Text style={{ color: C.muted, fontSize: 13, fontWeight: '600' }}>Total Balance</Text>
+                </View>
+                <Text style={{ color: C.ink, fontSize: 52, fontWeight: '800', letterSpacing: -1 }}>₹750</Text>
+                <Text style={{ color: C.muted, fontSize: 13 }}>Available for your next booking</Text>
               </View>
-              <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
-                <Pressable style={{ flex: 1, height: 48, borderRadius: 99, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: C.indigo, fontSize: 14, fontWeight: '900' }}>Add Money</Text>
+
+              <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+                <Pressable style={{ flex: 1, height: 48, borderRadius: 14, backgroundColor: C.cyan, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: '#0d0d1a', fontSize: 14, fontWeight: '800' }}>Add Money</Text>
                 </Pressable>
-                <Pressable style={{ flex: 1, height: 48, borderRadius: 99, borderWidth: 1.5, borderColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: C.white, fontSize: 14, fontWeight: '900' }}>Withdraw</Text>
+                <Pressable style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: C.purple, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: C.purple, fontSize: 14, fontWeight: '800' }}>Withdraw</Text>
                 </Pressable>
               </View>
             </View>
           </View>
 
-          {/* Stats */}
-          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 24, paddingTop: 12 }}>
-            <Stat label="Total Earned" value="₹1,250" color={C.green} card={C.card} muted={C.muted} />
-            <Stat label="Total Used" value="₹500" color={C.indigo} card={C.card} muted={C.muted} />
-            <Stat label="Referrals" value="3" color={C.amber} card={C.card} muted={C.muted} />
-          </View>
-
-          {/* Earn more */}
-          <Label text="Earn More Credits" muted={C.muted} />
-          <View style={{ paddingHorizontal: 24 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.card, borderRadius: 20, padding: 16 }}>
-              <Text style={{ fontSize: 30 }}>🎁</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: C.ink, fontSize: 15, fontWeight: '800' }}>Refer a Business</Text>
-                <Text style={{ color: C.muted, fontSize: 13 }}>Earn ₹500 for each referral</Text>
-              </View>
-              <Pressable style={{ backgroundColor: C.indigo, borderRadius: 99, paddingHorizontal: 14, paddingVertical: 10 }}>
-                <Text style={{ color: C.white, fontSize: 13, fontWeight: '800' }}>Share Link</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Transactions */}
-          <Label text="Transaction History" muted={C.muted} />
-          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 24, paddingBottom: 12 }}>
-            {(['All', 'Credits', 'Debits'] as const).map((f) => {
-              const on = f === filter;
-              return (
-                <Pressable key={f} onPress={() => setFilter(f)} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 99, backgroundColor: on ? C.indigo : 'transparent', borderWidth: on ? 0 : 1, borderColor: C.line }}>
-                  <Text style={{ color: on ? C.white : C.ink, fontSize: 13, fontWeight: '700' }}>{f}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={{ paddingHorizontal: 24, gap: 8 }}>
-            {txns.map((t) => (
-              <View key={t.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, padding: 14 }}>
-                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 16 }}>{t.icon}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700' }}>{t.title}</Text>
-                  <Text style={{ color: C.muted, fontSize: 12 }}>{t.date}</Text>
-                </View>
-                <Text style={{ color: t.credit ? C.green : C.red, fontSize: 15, fontWeight: '800' }}>{t.amount}</Text>
+          {/* Stats row */}
+          <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 14 }}>
+            {STAT_LIST.map((s) => (
+              <View key={s.label} style={{ flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 6, borderWidth: 1, borderColor: C.border, ...cardShadow(C.dark) }}>
+                <Text style={{ color: C.muted, fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>{s.label}</Text>
+                <Text style={{ color: s.color, fontSize: 18, fontWeight: '800' }}>{s.value}</Text>
               </View>
             ))}
           </View>
+
+          {/* Earn more */}
+          <View style={{ paddingHorizontal: 20, paddingTop: 22 }}>
+            <Text style={{ color: C.muted, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>Earn More</Text>
+            <Pressable
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 14,
+                backgroundColor: C.card, borderRadius: 20, padding: 16,
+                borderWidth: 1, borderColor: C.border, ...cardShadow(C.dark),
+              }}
+            >
+              <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: C.dark ? 'rgba(168,85,247,0.1)' : 'rgba(168,85,247,0.08)', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 26 }}>🎁</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.ink, fontSize: 15, fontWeight: '800' }}>Refer a Business</Text>
+                <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Earn ₹500 for each referral</Text>
+              </View>
+              <Pressable style={{ backgroundColor: C.purple, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>Share</Text>
+              </Pressable>
+            </Pressable>
+          </View>
+
+          {/* Transactions */}
+          <View style={{ paddingHorizontal: 20, paddingTop: 22 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ color: C.muted, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>Transactions</Text>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {(['All', 'Credits', 'Debits'] as const).map((f) => {
+                  const on = f === filter;
+                  return (
+                    <Pressable key={f} onPress={() => setFilter(f)} style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8, backgroundColor: on ? C.cyan : C.chip }}>
+                      <Text style={{ color: on ? '#0d0d1a' : C.muted, fontSize: 11, fontWeight: '700' }}>{f}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={{ gap: 8 }}>
+              {txns.map((t) => (
+                <View
+                  key={t.title}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: C.border, ...cardShadow(C.dark) }}
+                >
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.credit ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 18 }}>{t.icon}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: C.ink, fontSize: 14, fontWeight: '700' }}>{t.title}</Text>
+                    <Text style={{ color: C.muted, fontSize: 12, marginTop: 2 }}>{t.date}</Text>
+                  </View>
+                  <Text style={{ color: t.credit ? C.green : C.red, fontSize: 15, fontWeight: '800' }}>{t.amount}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
         </ScrollView>
       </SafeAreaView>
-    </View>
-  );
-}
-
-function Stat({ label, value, color, card, muted }: { label: string; value: string; color: string; card: string; muted: string }) {
-  return (
-    <View style={{ flex: 1, backgroundColor: card, borderRadius: 16, padding: 14, gap: 6 }}>
-      <Text style={{ color: muted, fontSize: 11, fontWeight: '900', textTransform: 'uppercase' }}>{label}</Text>
-      <Text style={{ color, fontSize: 18, fontWeight: '800' }}>{value}</Text>
-    </View>
-  );
-}
-
-function Label({ text, muted }: { text: string; muted: string }) {
-  return (
-    <View style={{ paddingHorizontal: 24, paddingVertical: 8, paddingTop: 16 }}>
-      <Text style={{ color: muted, fontSize: 11, fontWeight: '900', textTransform: 'uppercase' }}>{text}</Text>
     </View>
   );
 }

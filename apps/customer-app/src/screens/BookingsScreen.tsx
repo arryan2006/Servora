@@ -7,29 +7,29 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AppStackParamList } from '../navigation/types';
 import { useBookingStore } from '../store/booking.store';
 import type { Booking, BookingStatus } from '../types';
-import { useUI, type UI } from '../theme/ui';
+import { useUI, cardShadow, type UI } from '../theme/ui';
 
 const FILTERS = [
-  { key: 'All', accent: '#6366f1' },
-  { key: 'Active', accent: '#06b6d4' },
-  { key: 'Completed', accent: '#10b981' },
-  { key: 'Cancelled', accent: '#ef4444' },
+  { key: 'All' },
+  { key: 'Active' },
+  { key: 'Completed' },
+  { key: 'Cancelled' },
 ] as const;
 type Filter = (typeof FILTERS)[number]['key'];
 
 const ACTIVE: BookingStatus[] = ['confirmed', 'en_route', 'in_progress', 'awaiting_payment'];
 
-const STATUS: Record<BookingStatus, { label: string; color: string; darkText?: boolean }> = {
-  quote: { label: 'Quote', color: '#94a3b8' },
-  confirmed: { label: 'Confirmed', color: '#6366f1', darkText: true },
-  en_route: { label: 'En Route', color: '#06b6d4', darkText: true },
-  in_progress: { label: 'In Progress', color: '#f59e0b', darkText: true },
-  awaiting_payment: { label: 'Awaiting Payment', color: '#f59e0b', darkText: true },
-  completed: { label: 'Completed', color: '#10b981' },
-  cancelled: { label: 'Cancelled', color: '#ef4444' },
+const STATUS: Record<BookingStatus, { label: string; bg: string; text: string }> = {
+  quote:            { label: 'Quote',            bg: 'rgba(148,163,184,0.15)', text: '#94a3b8' },
+  confirmed:        { label: 'Confirmed',        bg: 'rgba(168,85,247,0.15)',  text: '#a855f7' },
+  en_route:         { label: 'En Route',         bg: 'rgba(34,211,238,0.15)',  text: '#22d3ee' },
+  in_progress:      { label: 'In Progress',      bg: 'rgba(245,158,11,0.15)',  text: '#f59e0b' },
+  awaiting_payment: { label: 'Pay Now',          bg: 'rgba(245,158,11,0.15)',  text: '#f59e0b' },
+  completed:        { label: 'Completed',        bg: 'rgba(16,185,129,0.15)',  text: '#10b981' },
+  cancelled:        { label: 'Cancelled',        bg: 'rgba(239,68,68,0.15)',   text: '#ef4444' },
 };
 
-const AVATAR_COLORS = ['#6366f1', '#ef4444', '#10b981', '#06b6d4', '#f59e0b'];
+const AVATAR_COLORS = ['#a855f7', '#22d3ee', '#10b981', '#f59e0b', '#ef4444'];
 
 function initials(name?: string) {
   if (!name) return '–';
@@ -51,49 +51,71 @@ export function BookingsScreen() {
   const [filter, setFilter] = useState<Filter>('All');
 
   const visible = bookings.filter((b) =>
-    filter === 'All'
-      ? true
-      : filter === 'Active'
-        ? ACTIVE.includes(b.status)
-        : filter === 'Completed'
-          ? b.status === 'completed'
-          : b.status === 'cancelled',
+    filter === 'All' ? true
+    : filter === 'Active' ? ACTIVE.includes(b.status)
+    : filter === 'Completed' ? b.status === 'completed'
+    : b.status === 'cancelled',
   );
+
+  const counts: Record<Filter, number> = {
+    All: bookings.length,
+    Active: bookings.filter((b) => ACTIVE.includes(b.status)).length,
+    Completed: bookings.filter((b) => b.status === 'completed').length,
+    Cancelled: bookings.filter((b) => b.status === 'cancelled').length,
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
-          <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>My Bookings</Text>
+
+        {/* Header */}
+        <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 }}>
+          <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 }}>My Bookings</Text>
+          <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>{bookings.length} total bookings</Text>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 24, paddingVertical: 12 }}>
+        {/* Filter chips */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, gap: 8, flexDirection: 'row' }}>
           {FILTERS.map((f) => {
             const on = filter === f.key;
             return (
               <Pressable
                 key={f.key}
                 onPress={() => setFilter(f.key)}
-                style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? f.accent : 'transparent', borderWidth: on ? 0 : 1, borderColor: C.border }}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 6,
+                  paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12,
+                  backgroundColor: on ? C.cyan : C.card,
+                  borderWidth: 1,
+                  borderColor: on ? C.cyan : C.border,
+                }}
               >
-                <Text style={{ color: on ? (f.key === 'All' || f.key === 'Active' ? C.badgeText : C.white) : C.ink, fontSize: 13, fontWeight: on ? '700' : '400' }}>
+                <Text style={{ color: on ? '#0d0d1a' : C.ink, fontSize: 13, fontWeight: on ? '800' : '500' }}>
                   {f.key}
                 </Text>
+                {counts[f.key] > 0 && (
+                  <View style={{ backgroundColor: on ? 'rgba(0,0,0,0.15)' : C.chip, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
+                    <Text style={{ color: on ? '#0d0d1a' : C.muted, fontSize: 11, fontWeight: '700' }}>{counts[f.key]}</Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
+        {/* Content */}
         {visible.length === 0 ? (
-          <View style={{ alignItems: 'center', paddingTop: 80, paddingHorizontal: 24 }}>
-            <Text style={{ fontSize: 40 }}>🗂️</Text>
-            <Text style={{ color: C.ink, fontSize: 16, fontWeight: '700', marginTop: 12 }}>No bookings yet</Text>
-            <Text style={{ color: C.muted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 40 }}>
+            <View style={{ width: 72, height: 72, borderRadius: 22, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 32 }}>🗂️</Text>
+            </View>
+            <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', textAlign: 'center' }}>No {filter !== 'All' ? filter.toLowerCase() : ''} bookings</Text>
+            <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
               Book a service from Home and it will appear here.
             </Text>
           </View>
         ) : (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 10 }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
             {visible.map((b, i) => (
               <BookingCard key={b.id} booking={b} index={i} nav={nav} C={C} />
             ))}
@@ -104,79 +126,81 @@ export function BookingsScreen() {
   );
 }
 
-function BookingCard({
-  booking: b,
-  index,
-  nav,
-  C,
-}: {
-  booking: Booking;
-  index: number;
-  nav: NativeStackNavigationProp<AppStackParamList>;
-  C: UI;
-}) {
+function BookingCard({ booking: b, index, nav, C }: { booking: Booking; index: number; nav: NativeStackNavigationProp<AppStackParamList>; C: UI }) {
   const st = STATUS[b.status];
   const avatarColor = AVATAR_COLORS[index % AVATAR_COLORS.length];
 
   let primary: { label: string; color: string; onPress: () => void } | null = null;
-  let secondary: { label: string; color: string; onPress?: () => void } | null = null;
+  let secondary: { label: string; onPress?: () => void } | null = null;
 
   if (b.status === 'awaiting_payment') {
-    primary = { label: 'Pay now →', color: C.amber, onPress: () => nav.navigate('CompletePay', { bookingId: b.id }) };
-    secondary = { label: 'View Details', color: C.muted, onPress: () => nav.navigate('LiveTracking', { bookingId: b.id }) };
+    primary   = { label: 'Pay now →',    color: C.amber, onPress: () => nav.navigate('CompletePay',    { bookingId: b.id }) };
+    secondary = { label: 'View Details',                 onPress: () => nav.navigate('LiveTracking',   { bookingId: b.id }) };
   } else if (ACTIVE.includes(b.status)) {
-    primary = { label: 'Track Live →', color: C.cyan, onPress: () => nav.navigate('LiveTracking', { bookingId: b.id }) };
-    secondary = { label: 'Change', color: C.muted, onPress: () => nav.navigate('ChangeEngineer', { bookingId: b.id }) };
+    primary   = { label: 'Track Live →', color: C.cyan,  onPress: () => nav.navigate('LiveTracking',   { bookingId: b.id }) };
+    secondary = { label: 'Change Engineer',              onPress: () => nav.navigate('ChangeEngineer', { bookingId: b.id }) };
   } else if (b.status === 'completed') {
-    primary = { label: 'Rate now →', color: C.amber, onPress: () => nav.navigate('RateJob', { bookingId: b.id }) };
-    secondary = { label: 'Invoice', color: C.muted };
+    primary   = { label: 'Rate now →',   color: C.amber, onPress: () => nav.navigate('RateJob',        { bookingId: b.id }) };
+    secondary = { label: 'Invoice' };
   } else {
-    secondary = { label: 'View Details', color: C.muted, onPress: () => nav.navigate('LiveTracking', { bookingId: b.id }) };
+    secondary = { label: 'View Details',                 onPress: () => nav.navigate('LiveTracking',   { bookingId: b.id }) };
   }
 
   return (
-    <View style={{ padding: 16, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-        <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '600' }}>{b.serviceName}</Text>
-        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 26, backgroundColor: st.color }}>
-          <Text style={{ color: st.darkText ? C.badgeText : C.white, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' }}>{st.label}</Text>
-        </View>
-      </View>
+    <View style={{ borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, overflow: 'hidden', ...cardShadow(C.dark) }}>
+      {/* Status accent bar */}
+      <View style={{ height: 3, backgroundColor: st.text, opacity: 0.6 }} />
 
-      {b.engineer ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: avatarColor, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: C.white, fontSize: 11, fontWeight: '800' }}>{initials(b.engineer.name)}</Text>
+      <View style={{ padding: 16, gap: 14 }}>
+        {/* Title row */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', lineHeight: 22 }}>{b.serviceName}</Text>
+          <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: st.bg }}>
+            <Text style={{ color: st.text, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' }}>{st.label}</Text>
           </View>
-          <Text style={{ flex: 1, color: C.faint, fontSize: 14 }}>{b.engineer.name}</Text>
-          <Text style={{ color: C.amber, fontSize: 13 }}>★ {b.engineer.rating}</Text>
         </View>
-      ) : null}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ color: C.muted, fontSize: 14 }}>📅 {formatWhen(b.scheduledAt)}</Text>
-        <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>
-          {b.total > 0 ? `₹${b.total.toLocaleString('en-IN')}` : 'Awaiting quote'}
-        </Text>
-      </View>
-
-      {primary || secondary ? (
-        <>
-          <View style={{ height: 1, backgroundColor: C.divider }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            {primary ? (
-              <Pressable onPress={primary.onPress} hitSlop={6}>
-                <Text style={{ color: primary.color, fontSize: 14, fontWeight: '700' }}>{primary.label}</Text>
-              </Pressable>
-            ) : <View />}
-            {secondary ? (
-              <Pressable onPress={secondary.onPress} hitSlop={6} disabled={!secondary.onPress}>
-                <Text style={{ color: secondary.color, fontSize: 14 }}>{secondary.label}</Text>
-              </Pressable>
-            ) : <View />}
+        {/* Engineer row */}
+        {b.engineer && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, backgroundColor: C.chip }}>
+            <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: avatarColor, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{initials(b.engineer.name)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.ink, fontSize: 13, fontWeight: '600' }}>{b.engineer.name}</Text>
+              <Text style={{ color: C.muted, fontSize: 11 }}>Assigned Engineer</Text>
+            </View>
+            <Text style={{ color: C.amber, fontSize: 13, fontWeight: '700' }}>★ {b.engineer.rating}</Text>
           </View>
-        </>
-      ) : null}
+        )}
+
+        {/* Meta row */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ color: C.muted, fontSize: 13, flex: 1 }}>📅 {formatWhen(b.scheduledAt)}</Text>
+          <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>
+            {b.total > 0 ? `₹${b.total.toLocaleString('en-IN')}` : 'Awaiting quote'}
+          </Text>
+        </View>
+
+        {/* Actions */}
+        {(primary || secondary) && (
+          <>
+            <View style={{ height: 1, backgroundColor: C.divider }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              {secondary ? (
+                <Pressable onPress={secondary.onPress} hitSlop={8} disabled={!secondary.onPress}>
+                  <Text style={{ color: C.muted, fontSize: 13, fontWeight: '600' }}>{secondary.label}</Text>
+                </Pressable>
+              ) : <View />}
+              {primary ? (
+                <Pressable onPress={primary.onPress} hitSlop={8} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: C.dark ? `${primary.color}20` : `${primary.color}15`, borderWidth: 1, borderColor: `${primary.color}40` }}>
+                  <Text style={{ color: primary.color, fontSize: 13, fontWeight: '800' }}>{primary.label}</Text>
+                </Pressable>
+              ) : <View />}
+            </View>
+          </>
+        )}
+      </View>
     </View>
   );
 }

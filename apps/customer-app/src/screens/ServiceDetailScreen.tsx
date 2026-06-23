@@ -41,8 +41,10 @@ export function ServiceDetailScreen({ route, navigation }: AppScreenProps<'Servi
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* Hero */}
-      <View style={{ height: 240, backgroundColor: C.indigo, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 72 }}>{heroIcon(service.name)}</Text>
+      <View style={{ height: 240, backgroundColor: C.dark ? '#13132a' : '#ede9fe', borderBottomWidth: 1, borderBottomColor: C.dark ? 'rgba(168,85,247,0.2)' : 'rgba(168,85,247,0.15)', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 100, height: 100, borderRadius: 30, backgroundColor: C.dark ? 'rgba(168,85,247,0.15)' : 'rgba(168,85,247,0.1)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.dark ? 'rgba(168,85,247,0.25)' : 'rgba(168,85,247,0.2)' }}>
+          <Text style={{ fontSize: 52 }}>{heroIcon(service.name)}</Text>
+        </View>
         <SafeAreaView style={{ position: 'absolute', top: 0, left: 0, right: 0 }} edges={['top']}>
           <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24 }}>
             <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
@@ -131,9 +133,9 @@ export function ServiceDetailScreen({ route, navigation }: AppScreenProps<'Servi
       </ScrollView>
 
       {/* Footer */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 14, paddingBottom: 28, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: 'rgba(99,102,241,0.12)' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 28, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.border }}>
         <View>
-          <Text style={{ color: C.indigo, fontSize: 24, fontWeight: '800' }}>₹{total.toLocaleString('en-IN')}</Text>
+          <Text style={{ color: C.cyan, fontSize: 26, fontWeight: '800' }}>₹{total.toLocaleString('en-IN')}</Text>
           <Text style={{ color: C.muted, fontSize: 12 }}>Service + Add-ons</Text>
         </View>
         <Pressable
@@ -143,9 +145,9 @@ export function ServiceDetailScreen({ route, navigation }: AppScreenProps<'Servi
               addonIds: service.addons.filter((a) => selected[a.id]).map((a) => a.id),
             })
           }
-          style={{ backgroundColor: C.indigo, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 99 }}
+          style={{ backgroundColor: C.cyan, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 16, shadowColor: C.cyan, shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}
         >
-          <Text style={{ color: C.white, fontSize: 17, fontWeight: '800' }}>Book Now</Text>
+          <Text style={{ color: '#0d0d1a', fontSize: 16, fontWeight: '800' }}>Book Now</Text>
         </Pressable>
       </View>
     </View>

@@ -5,7 +5,7 @@ import { View } from 'react-native';
 // which fail to register in this Release setup). Tinted by `color`.
 export type TabName = 'Home' | 'Earnings' | 'Rewards' | 'Profile';
 
-const CUTOUT = '#0a0f1e';
+const CUTOUT = '#0d0d1a';
 
 export function TabIcon({ name, color, size = 24 }: { name: TabName; color: string; size?: number }) {
   const s = size / 24;

@@ -28,10 +28,10 @@ function StarRow({ value, onChange, size = 34 }: { value: number; onChange: (v: 
   );
 }
 
-function TagChip({ label, on, onPress, muted }: { label: string; on: boolean; onPress: () => void; muted: string }) {
+function TagChip({ label, on, onPress, accent, muted }: { label: string; on: boolean; onPress: () => void; accent: string; muted: string }) {
   return (
-    <Pressable onPress={onPress} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 34, backgroundColor: on ? '#6366f1' : 'transparent', borderWidth: on ? 0 : 1, borderColor: muted }}>
-      <Text style={{ color: on ? '#ffffff' : muted, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+    <Pressable onPress={onPress} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: on ? `${accent}20` : 'transparent', borderWidth: 1, borderColor: on ? accent : muted }}>
+      <Text style={{ color: on ? accent : muted, fontSize: 13, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -86,7 +86,7 @@ export function RateJobScreen({ route, navigation }: AppScreenProps<'RateJob'>) 
               <Text style={{ color: C.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>What went well?</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {ENG_TAGS.map((tag) => (
-                  <TagChip key={tag} label={tag} on={!!engTags[tag]} muted={C.muted} onPress={() => setEngTags((s) => ({ ...s, [tag]: !s[tag] }))} />
+                  <TagChip key={tag} label={tag} on={!!engTags[tag]} accent={C.cyan} muted={C.muted} onPress={() => setEngTags((s) => ({ ...s, [tag]: !s[tag] }))} />
                 ))}
               </View>
             </View>
@@ -114,7 +114,7 @@ export function RateJobScreen({ route, navigation }: AppScreenProps<'RateJob'>) 
             <StarRow value={platformStars} onChange={setPlatformStars} size={28} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {PLATFORM_TAGS.map((tag) => (
-                <TagChip key={tag} label={tag} on={!!platformTags[tag]} muted={C.muted} onPress={() => setPlatformTags((s) => ({ ...s, [tag]: !s[tag] }))} />
+                <TagChip key={tag} label={tag} on={!!platformTags[tag]} accent={C.purple} muted={C.muted} onPress={() => setPlatformTags((s) => ({ ...s, [tag]: !s[tag] }))} />
               ))}
             </View>
             <Text style={{ color: C.muted, fontSize: 13, fontStyle: 'italic' }}>Internal feedback only</Text>

@@ -7,25 +7,25 @@ import type { AppScreenProps } from '../navigation/types';
 
 const ACCENT = {
   green: '#10b981',
-  indigo: '#6366f1',
+  indigo: '#22d3ee',
   amber: '#f59e0b',
-  cyan: '#06b6d4',
+  cyan: '#22d3ee',
   red: '#ef4444',
-  purple: '#8b5cf6',
+  purple: '#a855f7',
   white: '#ffffff',
 };
 
 function palette(dark: boolean) {
   return {
-    bg: dark ? '#0a0f1e' : '#f8fafc',
-    card: dark ? '#111827' : '#ffffff',
-    codeBox: dark ? '#1f2937' : '#f1f5f9',
-    ink: dark ? '#f9fafb' : '#0f172a',
-    muted: dark ? '#9ca3af' : '#64748b',
-    greyBadgeBg: dark ? '#1f2937' : '#f1f5f9',
-    greyBadgeText: dark ? '#9ca3af' : '#64748b',
-    badgeText: dark ? '#0a0f1e' : '#ffffff',
-    line: dark ? 'rgba(255,255,255,0.1)' : '#e2e8f0',
+    bg: dark ? '#0d0d1a' : '#f5f3ff',
+    card: dark ? '#13132a' : '#ffffff',
+    codeBox: dark ? '#1c1c38' : '#ede9fe',
+    ink: dark ? '#f9fafb' : '#1e1b4b',
+    muted: dark ? '#8b8bad' : '#6d6d9a',
+    greyBadgeBg: dark ? '#1c1c38' : '#ede9fe',
+    greyBadgeText: dark ? '#8b8bad' : '#6d6d9a',
+    badgeText: dark ? '#0d0d1a' : '#ffffff',
+    line: dark ? 'rgba(255,255,255,0.06)' : '#ddd6fe',
   };
 }
 

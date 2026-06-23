@@ -7,8 +7,8 @@ import { useUI } from '../theme/ui';
 
 
 const CONTACT = [
-  { icon: '🎧', title: 'Live Chat', sub: 'Available 24/7', subColor: '#10b981', action: 'Start Chat', filled: true, color: '#6366f1' },
-  { icon: '📞', title: 'Call Support', sub: 'Mon-Fri, 9AM-6PM', subColor: null as string | null, action: 'Call Now', filled: false, color: '#06b6d4' },
+  { icon: '🎧', title: 'Live Chat', sub: 'Available 24/7', subColor: '#10b981' as string | null, action: 'Start Chat', filled: true, color: '#22d3ee' },
+  { icon: '📞', title: 'Call Support', sub: 'Mon-Fri, 9AM-6PM', subColor: null as string | null, action: 'Call Now', filled: false, color: '#a855f7' },
   { icon: '✉️', title: 'Email Us', sub: 'Reply within 24 hours', subColor: null as string | null, action: 'Send Email', filled: false, color: '#f59e0b' },
 ];
 
